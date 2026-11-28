@@ -188,9 +188,21 @@ probe's header comment.
 `TESTTMP` (where each run's temporary directory goes, default `~/tmp`, since `/tmp` is often a
 `nosuid` tmpfs where a set-gid start cannot be tested), `TEST_TASKS` and `TEST_MEMORY` (cgroup
 limits, [Containment](#containment-of-app-runs)), `PYTHON` (another Python's `.venv-3.X`, for
-every test target but `test-vm`), `FSBPYR_LLVM23=0` (leave `PATH` alone instead of putting the
-pinned LLVM 23 first) and `VM_ARGS` (`tools/vm-smoke.py`'s arguments). `PYTEST_ADDOPTS` passes
-pytest options through, such as `-k <app>`.
+every test target but `test-vm` and `test-corpus`, which runs on the default Python only),
+`FSBPYR_LLVM23=0` (leave `PATH` alone instead of putting the pinned LLVM 23 first) and `VM_ARGS`
+(`tools/vm-smoke.py`'s arguments). `PYTEST_ADDOPTS` passes pytest options through, such as
+`-k <app>`.
+
+`make test-fetch` ([`tools/test-fetch.sh`](../tools/test-fetch.sh), network) fills uv's cache with
+what the tests install, the repository's environment and the fixture projects' on 3.12 to 3.15
+and the corpus apps' on the default Python: uv has no download-only command, so it installs each
+project once into a temporary directory under `TESTTMP`, which it removes, and writes nothing into
+the projects. It says which project it is at, names those that have no wheel for a Python (the
+tests leave them out) and ends with status 1 on any other failure. No test target runs it: run it
+on a new machine, after a uv upgrade (a new uv version can use new cache buckets, where the old
+entries are not found) or after a lock file changed, or the tests download while they run, and a
+corpus test's `uv sync` is stopped after 300 seconds
+([`differential.py`](../tests/support/differential.py)'s `TIMEOUT`).
 
 ## When the machine lacks something
 

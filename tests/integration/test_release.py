@@ -1326,7 +1326,7 @@ def test_the_corpus_job_runs_make_test_corpus() -> None:
 
     # on the default Python only (owner, 2026-11-28), which el8-python reads from .python-version
     assert "    needs: el8-python\n" in job and default in job
-    assert "make test-corpus $MAKE_ARGS" in job
+    assert 'corpus.xml" make test-corpus\n' in job and "MAKE_ARGS" not in job  # no PYTHON=3.X
     assert "FSBPYR_TESTS_REQUIRE_ALL" not in job
     assert "--junitxml=corpus.xml" in job
     assert "tmpfs" not in job  # big apps: temporary files on disk

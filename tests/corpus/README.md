@@ -5,7 +5,10 @@ Each directory here is a small application that uses real libraries the way real
 the app's venv and in the built executable, and compares exit code, stdout and stderr; one
 output must also contain the app's `expect` string. `make test-corpus` runs the corpus, and
 full-suite.yml's corpus job runs it for every target, on the default Python only (owner,
-2026-11-28). The apps and the risk each covers are listed in
+2026-11-28). Run `make test-fetch` first on a new machine, after a uv upgrade or after a lock
+changed: it fills uv's cache with what the apps install, which the test's `uv sync` would
+otherwise download within its 300-second timeout (tests/support/differential.py). The apps and
+the risk each covers are listed in
 [docs/compatibility.md](../../docs/compatibility.md#tested-on-real-applications).
 
 ## An app's files

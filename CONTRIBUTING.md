@@ -121,6 +121,17 @@ put LLVM's clang and lld 23 that `tools/release/llvm23` pins first on PATH (fetc
 PATH. `make test-ci` also fails when branch coverage falls below `fail_under` in
 `pyproject.toml`.
 
+`make test-fetch` (`tools/test-fetch.sh`; it needs the network) fills uv's cache with what the
+tests install: the repository's environment and the fixture projects' on 3.12 to 3.15, and the
+corpus apps' on the default Python. uv has no download-only command, so the script installs each
+project once into a temporary directory under `TESTTMP`, which it removes, and writes nothing
+into the projects; it says which project it is at, names those that have no wheel for a Python
+(the tests leave them out) and ends with status 1 on any other failure. No test target runs it,
+and with nothing to download it takes seconds: run it on a new machine, after a uv upgrade (a
+new uv version can use new cache buckets, where the old entries are not found) or after a lock
+file changed, or the tests download while they run, and a corpus test's `uv sync` is stopped
+after 300 seconds (`tests/support/differential.py`).
+
 The tiers, from fastest to most complete:
 
 - `make test-ci`: `tests/unit`, `tests/integration` and the core end-to-end tests

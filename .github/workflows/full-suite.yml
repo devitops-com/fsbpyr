@@ -444,18 +444,9 @@ jobs:
           WRAPPER
           chmod 755 /usr/local/bin/as-tester
 
-      # The default version runs in .venv, another in .venv-3.X (the Makefile's PYTHON=3.X).
+      # The entry's Python is the default one, .python-version's; make runs it in .venv.
       - name: The Python of this entry
-        env:
-          MATRIX_PYTHON: ${{ matrix.python }}
-        run: |
-          if [ "$MATRIX_PYTHON" = "$(cut -d. -f1,2 .python-version)" ]; then
-            echo "MAKE_ARGS=" >> "$GITHUB_ENV"
-            as-tester uv python install "$(cat .python-version)"
-          else
-            echo "MAKE_ARGS=PYTHON=$MATRIX_PYTHON" >> "$GITHUB_ENV"
-            as-tester uv python install "$MATRIX_PYTHON"
-          fi
+        run: as-tester uv python install "$(cat .python-version)"
 
       # An app whose lock needs a package without a wheel on this Python and machine
       # (tests/support/no-wheels.txt) is not part of the run. The free space is sampled as in the
@@ -467,7 +458,7 @@ jobs:
           sampler=$!
           trap 'kill "$sampler"' EXIT
           as-tester JOBS=4 \
-            PYTEST_ADDOPTS="--durations=30 --junitxml=corpus.xml" make test-corpus $MAKE_ARGS
+            PYTEST_ADDOPTS="--durations=30 --junitxml=corpus.xml" make test-corpus
 
       # As the suite job's "Memory and disk used" reports it.
       - name: Disk used
