@@ -8,17 +8,33 @@
 # temporary directory, which is removed at the end. Nothing is written into the projects.
 #   - the repository's own environment and the fixture projects: on 3.12, 3.13, 3.14 and 3.15
 #   - the corpus apps: on the default Python only (owner, 2026-11-28)
-# A project that has no wheel for a Python is left out, as the tests leave it out. Any other
-# failure shows uv's message, and the script ends with status 1.
+# It says which project it is at: on a terminal in one line that it rewrites, otherwise a line
+# each. A project that has no wheel for a Python is left out, as the tests leave it out. Any
+# other failure shows uv's message, and the script ends with status 1.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+pythons=(3.12 3.13 3.14 3.15)
 default_python="$(cut -d. -f1,2 .python-version)"
 build_platform="$(uname -m)-manylinux_2_34"  # what `fsbpyr build` asks uv for (targets.py)
+fixtures=(tests/fixtures/projects/*/uv.lock)
+corpus=(tests/corpus/*/uv.lock)
+total=$(( ${#pythons[@]} * (1 + ${#fixtures[@]}) + ${#corpus[@]} ))
+step=0
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 left_out=()
 failed=()
+
+# progress PYTHON PROJECT: where the script is.
+progress() {
+    step=$((step + 1))
+    if [ -t 1 ]; then
+        printf '\r[%d/%d] Python %s: %s\033[K' "$step" "$total" "$1" "$2"
+    else
+        printf '[%d/%d] Python %s: %s\n' "$step" "$total" "$1" "$2"
+    fi
+}
 
 # install PYTHON PROJECT [UV FLAGS...]: one `uv sync` into the temporary environment.
 install() {
@@ -31,7 +47,7 @@ install() {
     if [[ "$output" == *"source distribution or wheel for the current platform"* ]]; then
         left_out+=("$project ($python)")
     else
-        echo "$output" >&2
+        printf '\n%s\n' "$output" >&2
         failed+=("$project ($python)")
     fi
 }
@@ -39,21 +55,26 @@ install() {
 # install_project PYTHON PROJECT: as the tests' comparison environments have it
 # (tests/support/differential.py), and again with the wheels a build stages.
 install_project() {
+    progress "$1" "$2"
     install "$1" "$2" --no-dev --no-default-groups
     install "$1" "$2" --no-dev --no-default-groups --python-platform "$build_platform"
 }
 
-for python in 3.12 3.13 3.14 3.15; do
+for python in "${pythons[@]}"; do
+    progress "$python" "the repository"
     install "$python" .
-    for lock in tests/fixtures/projects/*/uv.lock; do
+    for lock in "${fixtures[@]}"; do
         install_project "$python" "$(dirname "$lock")"
     done
 done
 
-for lock in tests/corpus/*/uv.lock; do
+for lock in "${corpus[@]}"; do
     install_project "$default_python" "$(dirname "$lock")"
 done
 
+if [ -t 1 ]; then
+    printf '\r\033[K'
+fi
 if [ ${#left_out[@]} -gt 0 ]; then
     echo "no wheel for that Python, left out as in the tests:"
     printf '  %s\n' "${left_out[@]}" | sort -u
@@ -63,3 +84,4 @@ if [ ${#failed[@]} -gt 0 ]; then
     printf '  %s\n' "${failed[@]}" | sort -u >&2
     exit 1
 fi
+echo "uv's cache holds what the tests install: $total projects, $SECONDS s"

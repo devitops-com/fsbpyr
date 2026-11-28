@@ -280,9 +280,10 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   repository's environment and every fixture project's on 3.12 to 3.15, and every corpus app's on
   the default Python, each fixture and app as the tests' venvs have it and again for the platform
   a build stages for (`<machine>-manylinux_2_34`). It installs with `uv sync --locked
-  --no-install-project` into a temporary directory that it removes. A project without a wheel for
-  its Python is left out, as the tests leave it out, and named in one line; any other failure
-  shows uv's message and the script ends with status 1.
+  --no-install-project` into a temporary directory that it removes, and says which project it is
+  at while it runs. A project without a wheel for its Python is left out, as the tests leave it
+  out, and named at the end; any other failure shows uv's message and the script ends with status
+  1.
 - **The tests no longer compare builds made in a changed environment.**
   `test_builds_do_not_depend_on_the_build_environment` (four cases) built `clicky` again under
   another active virtual environment, from another path, with umask 077, other cache directories
