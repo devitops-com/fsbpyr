@@ -284,7 +284,7 @@ pinned SHA-256 is refused; extraction applies `tarfile`'s `data` filter.
 
 Imports: `fsbpyr.elf`, `fsbpyr.compat`, `fsbpyr.text`, `fsbpyr.runtime.ar`,
 `fsbpyr.runtime.hold`, `fsbpyr.runtime.pins` (all top).
-Imported by: `fsbpyr.build`, `fsbpyr.cli`, `fsbpyr.runtime.notices`, `fsbpyr.runtime.registry`,
+Imported by: `fsbpyr.cli`, `fsbpyr.runtime.notices`, `fsbpyr.runtime.registry`,
 `fsbpyr.runtime.stdlib`, `fsbpyr.runtime.stub`, `fsbpyr.runtime.sysroot`.
 
 ### `toolchain`
@@ -324,9 +324,7 @@ absolute symlinks are made relative before the `data` filter is applied. An RPM'
 `usr/bin/`, `usr/sbin/`, `usr/libexec/`, `usr/share/`, `usr/lib/.build-id/` and the converters in
 `usr/lib64/gconv/`; gcc's compiler proper alone is 70 MB). For the `redhat` layout the links `lib ->
 usr/lib` and `lib64 -> usr/lib64` of EL8's `filesystem` package are added, since the linker scripts
-name `/lib64/libc.so.6` and, on aarch64, a loader below `/lib`. App builds use the same sysroots to
-rebuild dependencies built from sdists that need a newer glibc than the baseline
-(`build.rebuild_on_baseline`).
+name `/lib64/libc.so.6` and, on aarch64, a loader below `/lib`.
 
 Classes:
 
@@ -340,22 +338,14 @@ Public functions:
 - `fetch_sysroot(pin, cache)`: download (once), verify, extract each package with the extractor
   of `pin.packaging` into a staging directory, add the `redhat` links, write `.fsbpyr-sysroot`
   last, rename into `sysroots/<identity>`, and hold.
-- `build_flags(root, env, layout="multiarch")`: `CFLAGS` and `LDFLAGS` that point gcc or clang at
-  the sysroot, before the environment's own. For `multiarch`: `--sysroot`, `-isystem` for
-  `usr/include/<multiarch>`, `-B` for `usr/lib/<multiarch>` and the gcc directory
-  `usr/lib/gcc/<multiarch>/<version>` (the last in sorted order), and `-L` for
-  `usr/lib/<multiarch>` and `lib/<multiarch>` (a host without a multiarch name is a
-  `SysrootError`). For `redhat`: `--sysroot`, `-B` for `usr/lib64` and the gcc directory
-  `usr/lib/gcc/<triple>/<version>` (the last in sorted order), and `-L` for `usr/lib64`. Not `CC`
-  (build probes run it as a bare command) and not C++ (the sysroot has no libstdc++).
 
 Rules it enforces: every package matches its pinned SHA-256; a Debian package without a data
 archive, or an RPM that `rpm` refuses, is an error; symlinks cannot point outside the sysroot; a
 sysroot without `.fsbpyr-sysroot` is incomplete.
 
-Imports: `fsbpyr.targets`, `fsbpyr.runtime.ar`, `fsbpyr.runtime.rpm`, `fsbpyr.runtime.hold`,
-`fsbpyr.runtime.pbs`, `fsbpyr.runtime.pins` (all top).
-Imported by: `fsbpyr.build`, `fsbpyr.cli`, `fsbpyr.runtime.registry`.
+Imports: `fsbpyr.runtime.ar`, `fsbpyr.runtime.rpm`, `fsbpyr.runtime.hold`, `fsbpyr.runtime.pbs`,
+`fsbpyr.runtime.pins` (all top).
+Imported by: `fsbpyr.cli`, `fsbpyr.runtime.registry`.
 
 ### `ar`
 

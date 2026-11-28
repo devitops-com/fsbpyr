@@ -1,8 +1,7 @@
 """The glibc baselines of the stub (D25, EL8 option): linked against Debian 12's glibc 2.36 it
 needs nothing newer than 2.34 (the default), against Rocky Linux 8.10's glibc 2.28 nothing newer
 than 2.28. glibc.c compiles against both header sets (the _dl_find_object wrapper is compiled
-out where they lack `struct dl_find_object`, glibc 2.35), and `build_flags` of each layout
-compile and link a C program against its sysroot."""
+out where they lack `struct dl_find_object`, glibc 2.35)."""
 
 import dataclasses
 import os
@@ -67,24 +66,15 @@ def test_the_stub_needs_no_glibc_symbol_above_its_baseline(linked: tuple[str, by
     assert required is not None and required <= (major, minor)
 
 
-def test_glibc_c_and_extension_flags_work_against_the_sysroot(
+def test_glibc_c_compiles_against_the_sysroot(
     fetched: tuple[str, pins.SysrootPin, Path], tmp_path: Path
 ) -> None:
-    baseline, sysroot_pin, root = fetched
+    baseline, _, root = fetched
     clang = find_toolchain(22).clang
-    source = tmp_path / "hello.c"
-    source.write_text('#include <stdio.h>\n#include <math.h>\nint main(void)'
-                      '{printf("%f\\n", hypot(3, 4)); return 0;}\n')  # fmt: skip
-    flags = sysroot.build_flags(root, {}, sysroot_pin.layout)
     glibc_c = Path(launcher_init).parent / "glibc.c"
 
     guard = subprocess.run(  # the _dl_find_object wrapper compiles out or in as the headers say
         [clang, f"--sysroot={root}", "-fsyntax-only", "-D_GNU_SOURCE", glibc_c],
         capture_output=True, text=True, check=False, cwd=tmp_path)  # fmt: skip
-    link = subprocess.run(
-        [clang, *flags["CFLAGS"].split(), source, *flags["LDFLAGS"].split(), "-lm",
-         "-fuse-ld=lld", "-o", tmp_path / "hello"],
-        capture_output=True, text=True, check=False, cwd=tmp_path)  # fmt: skip
 
     assert guard.returncode == 0, (baseline, guard.stderr)
-    assert link.returncode == 0, (baseline, link.stderr)

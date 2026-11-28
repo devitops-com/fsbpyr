@@ -19,7 +19,6 @@ import shlex
 import shutil
 import subprocess
 import sys
-import tempfile
 import tomllib
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
@@ -75,7 +74,6 @@ class StagingPlan:
     install: list[list[str]]  # may reference WHEEL
     wheel_dir: Path
     env: dict[str, str] = field(default_factory=dict)
-    forget: list[str] = field(default_factory=list)  # + names: drops uv's cached builds of them
     package: Package | None = None  # the loose project's files, as checked (empty ``build``)
     require_hashes: bool = False  # the locked install of a requirements file demands hashes
 
@@ -154,7 +152,6 @@ def _uv_sync_plan(project: Project, uv: Path, work: Path, options: StagingOption
         install=[sync, wheel],
         wheel_dir=work / "wheel",
         env={"UV_PROJECT_ENVIRONMENT": str(stage)},
-        forget=[str(uv), "cache", "clean"],
     )
 
 
@@ -177,7 +174,6 @@ def _script_lock_plan(
         install=[sync, wheel],
         wheel_dir=work / "wheel",
         env={"VIRTUAL_ENV": str(stage)},
-        forget=[str(uv), "cache", "clean"],
     )
 
 
@@ -188,8 +184,8 @@ def staging_plan(
     work: Path,
     options: StagingOptions,
 ) -> StagingPlan:
-    """The plan for ``source``, its uv steps (and the rebuild of dists from sdists) running
-    with SOURCE_DATE_EPOCH: the user's, else the project's last commit time, else 1980."""
+    """The plan for ``source``, its uv steps running with SOURCE_DATE_EPOCH: the user's, else
+    the project's last commit time, else 1980."""
     plan = replace(_plan(project, source, uv, work, options), package=options.package)
     if SOURCE_DATE_EPOCH in os.environ:
         return plan
@@ -219,8 +215,7 @@ def _plan(
     env = {"UV_VENV_SEED": "0"}  # a seeded venv would ship pip, depending on the environment
     if source in (LockSource.UNLOCKED, LockSource.INFERRED):
         extras = f"[{','.join(options.extras)}]" if options.extras else ""
-        return StagingPlan(site, build, [venv, [*base, WHEEL + extras]], wheel_dir, env,
-                           [str(uv), "cache", "clean"])  # fmt: skip
+        return StagingPlan(site, build, [venv, [*base, WHEEL + extras]], wheel_dir, env)
     hashes: list[str] = []
     if source is LockSource.PYLOCK:
         lock = project.directory / LockSource.PYLOCK.value
@@ -233,8 +228,7 @@ def _plan(
     editable = ["--no-editable"] if source is not LockSource.PYLOCK else []
     install = [venv, [*base, *hashes, *editable, "-r", str(lock)],
                [*base, "--no-deps", WHEEL]]
-    return StagingPlan(site, build, install, wheel_dir, env, [str(uv), "cache", "clean"],
-                       require_hashes=bool(hashes))  # fmt: skip
+    return StagingPlan(site, build, install, wheel_dir, env, require_hashes=bool(hashes))
 
 
 def _foreign_requirements(
@@ -278,8 +272,6 @@ def _step(command: list[str], project_dir: Path) -> str:
         return f"building {project_dir.name}'s wheel"
     if verb == "venv":
         return "creating the staging environment"
-    if verb == "cache":
-        return "dropping uv's cached builds"
     if verb == "sync" or "-r" in command:
         return "installing the locked distributions"
     if "--no-deps" in command:
@@ -351,45 +343,6 @@ def _build_wheel(  # noqa: PLR0913  the plan, where, and the progress keywords
     if len(wheels) != 1:
         raise StagingError(f"expected one built wheel in {wheel_dir}, found {len(wheels)}")
     return wheels[0]
-
-
-def rebuild_wheel(
-    plan: StagingPlan,
-    project_dir: Path,
-    env: dict[str, str],
-    *,
-    log: Callable[[str], None] = lambda _: None,
-    verbose: bool = False,
-) -> Path:
-    """Build the project wheel again with ``env`` added, into a new directory beside the first
-    one's; returns the new wheel."""
-    wheel_dir = tempfile.mkdtemp(prefix=f"{plan.wheel_dir.name}-", dir=plan.wheel_dir.parent)
-    return _build_wheel(plan, project_dir, Path(wheel_dir), env, log=log, verbose=verbose)
-
-
-def rebuild(  # noqa: PLR0913  the plan, what to rebuild and the progress keywords
-    plan: StagingPlan,
-    project_dir: Path,
-    wheel: Path,
-    names: list[str],
-    env: dict[str, str],
-    *,
-    log: Callable[[str], None] = lambda _: None,
-    verbose: bool = False,
-) -> None:
-    """Install ``names`` again, built anew from their sdists with ``env`` added: the plan's
-    installs repeated, the environment not created again. uv reuses a wheel it built before,
-    whatever the flags (``--refresh-package`` only revalidates the index), so its cached builds
-    of ``names`` go first; the new builds take their place. uv builds before it installs, so a
-    failed build leaves the staged site as it was."""
-    if plan.forget:
-        _run([*plan.forget, *names], project_dir, {**plan.env, **env}, log=log, verbose=verbose)
-    again = [arg for name in names for arg in ("--reinstall-package", name)]
-    for command in plan.install:
-        if command[1:2] == ["venv"]:
-            continue
-        _run([part.replace(WHEEL, str(wheel)) for part in command] + again, project_dir,
-             {**plan.env, **env}, log=log, verbose=verbose)  # fmt: skip
 
 
 def run_plan(

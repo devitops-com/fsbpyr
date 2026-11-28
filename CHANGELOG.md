@@ -118,10 +118,6 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   4095 bytes of a symlink's target, so a longer one, which a FUSE or NFS server can give, was cut
   short and a different path was checked. A target that fills the 4096-byte buffer is now refused
   (`File name too long`). One of 4095 bytes, the longest `symlink()` makes, is still followed.
-- **A build that only rebuilds native wheels against the sysroot makes the cache root private too.**
-  It fetched the sysroot into the cache root without checking the root's owner or its way, or
-  forcing it to 0700, which every other way into the cache does (D20); with a fresh cache under
-  umask 002 the root came out 0775. A refused root is now the same error as on the other paths.
 - **A crash note no longer names an error the app hid with `raise ... from None`.** The notes for a
   file read inside the executable (`--fs-package`) and, on Python 3.15, for a module not in the
   executable followed the exception chain past `from None`, which the traceback does not show. They
@@ -206,6 +202,17 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   distributions' archives and the sysroots' packages among them are collected.
 
 ### Changed
+- **`fsbpyr build` stops when code compiled on the build machine needs a newer glibc than the app
+  is built for.** A dependency built from its sdist, or the project's own extension, whose native
+  files needed more than the baseline (glibc 2.34, or 2.28 with `--glibc 2.28`) was built again
+  with the build machine's compiler against the Debian 12 or Rocky Linux 8.10 sysroot, and where
+  that could not be done (offline, C++, a failed build) the build machine's result was packaged
+  with a warning. Code is no longer linked against an older glibc than the one it was compiled
+  with, even where that might work (owner, 2026-11-28): the build stops and writes nothing, with
+  an error that names each such distribution and the glibc it needs (`cext (glibc 2.38) was
+  compiled on this machine and needs a newer glibc than the 2.34 the app is built for`) and says
+  to build on a system whose glibc is not newer than the baseline. The tests of it no longer set a
+  uv cache of their own, which only the rebuild's `uv cache clean` needed.
 - **The runtime is python-build-standalone 20261110's: the same CPython 3.12.16, 3.13.18, 3.14.10
   and 3.15.2**, on x86-64 and aarch64; the x86-64 archives are still LLVM 23.1.3 bitcode (their
   PYTHON.json; the aarch64 ones were not read). It brings zlib 1.4 (was 1.3.2),

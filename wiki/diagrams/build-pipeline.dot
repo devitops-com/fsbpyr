@@ -33,7 +33,7 @@ digraph build_pipeline {
       <TR><TD COLSPAN="2"><B>staging</B></TD></TR>
       <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s10">10</TD><TD ALIGN="LEFT" BALIGN="LEFT">staging.staging_plan, run_plan:<BR/>A: uv build; B to E:<BR/>Package.write_wheel;<BR/>manylinux_2_34 wheels,<BR/><I>2.28: manylinux_2_28</I></TD></TR>
       <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s11">11</TD><TD ALIGN="LEFT" BALIGN="LEFT">closure.SiteIndex.scan,<BR/>check_no_editable</TD></TR>
-      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s12">12</TD><TD ALIGN="LEFT" BALIGN="LEFT">build.rebuild_on_baseline<BR/>(only when needed),<BR/><I>2.28: the EL8 sysroot</I></TD></TR>
+      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s12">12</TD><TD ALIGN="LEFT" BALIGN="LEFT">build.built_here_above: built<BR/>here above glibc 2.34, the<BR/>build stops;<BR/><I>2.28: above 2.28</I></TD></TR>
       <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s13">13</TD><TD ALIGN="LEFT" BALIGN="LEFT">A: legacy.attach;<BR/>E: tools.tool_scripts</TD></TR>
       <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s14">14</TD><TD ALIGN="LEFT" BALIGN="LEFT">SiteIndex.walk; B, C, D:<BR/>build.check_script_imports;<BR/>closure.resolve_entry</TD></TR>
     </TABLE>>];
@@ -61,7 +61,6 @@ digraph build_pipeline {
   node [fillcolor="#f3eefb" color="#7a5aa5"];
   uv [label="uv"];
   index [label="package index\nwheels, sdists"];
-  sysroot [label="glibc sysroot: Debian 12's\npackages (2.36), or for 2.28\nRocky Linux 8.10's RPMs"];
   el8 [label="release el8-vA.B.C:\nfsbpyr-stub-X.Y-TARGET-\nglibc2.28.xz, SHA256SUMS-glibc2.28\nand its .sig"];
 
   // data on disk
@@ -84,8 +83,6 @@ digraph build_pipeline {
   uv -> staging:s10:w;
   lock -> staging:s10:w;
   index -> staging:s10:w;
-  index -> staging:s12:w;
-  sysroot -> staging:s12:w;
   key -> writing:s21:w;
   writing -> out;
 

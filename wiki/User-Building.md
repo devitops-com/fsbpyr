@@ -475,11 +475,11 @@ stay silent. `--strict` counts it. The bytecode is the same either way.
 ## Native code and glibc
 
 uv picks wheels for glibc 2.34 (`manylinux_2_34`). A dependency without one is built from its
-source distribution with the build machine's C compiler. When that result needs a newer glibc
-than 2.34, fsbpyr builds it again against the Debian 12 sysroot (glibc 2.36) it links the
-launcher with, and warns about what still needs more than 2.34. A C++ extension cannot be
-rebuilt that way (the sysroot has no libstdc++), and neither can anything in an offline build:
-then the build machine's result is packaged and the build warns which glibc it needs.
+source distribution with the build machine's C compiler, and so are the project's own extension
+modules. When that result needs a newer glibc than 2.34, the build stops and writes nothing: code
+compiled on the build machine is not linked against an older glibc than the one it was compiled
+with. The error names each such distribution with the glibc it needs; build on a system whose
+glibc is not newer than 2.34.
 
 A build also warns when a native file needs a `GLIBCXX`, `CXXABI`, `GCC` or `ZLIB` version newer
 than `manylinux_2_34` systems provide, since it would fail to import on RHEL 9 or Ubuntu 22.04.
@@ -502,9 +502,8 @@ block). For 2.28 the build differs in four places:
   and kernel 4.18 headers instead of Debian 12's sysroot. The standard library and the boot code
   are the same bytes as in a default build.
 - **The wheels.** uv picks wheels for `manylinux_2_28`. A dependency without one is built from
-  its source distribution, and native code that then needs more than glibc 2.28 is built again
-  against the EL8 sysroot, with the limits [above](#native-code-and-glibc): no C++ extension,
-  nothing in an offline build.
+  its source distribution, and native code that then needs more than glibc 2.28 stops the build,
+  as [above](#native-code-and-glibc): build on a system whose glibc is not newer than 2.28.
 - **The checks.** The warnings about `GLIBCXX`, `CXXABI`, `GCC` and `ZLIB` versions use the limits
   of `manylinux_2_28` (libstdc++ 8), and name RHEL 8.
 - **The record.** The build information records `glibc_baseline = "2.28"`, and `fsbpyr inspect`

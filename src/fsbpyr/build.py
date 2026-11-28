@@ -51,16 +51,10 @@ from .project import (
     vcs_requirements,
 )
 from .runtime import pins
-from .runtime.pbs import PbsError
-from .runtime.registry import Runtime, cache_root, secure_directory, select_runtime
-from .runtime.sysroot import SysrootError, build_flags, fetch_sysroot
+from .runtime.registry import Runtime, select_runtime
 from .staging import (
-    StagingError,
     StagingOptions,
-    StagingPlan,
     find_uv,
-    rebuild,
-    rebuild_wheel,
     run_plan,
     staging_plan,
     uv_version,
@@ -211,41 +205,6 @@ def built_here_above(dists: Iterable[InstalledDist], baseline: tuple[int, int]) 
         if any(need > baseline for need in _glibc_needs(dist)):
             found.append(dist.name)
     return sorted(found)
-
-
-def rebuild_on_baseline(  # noqa: PLR0913  the staging, what to rebuild, and offline keyword-only
-    plan: StagingPlan,
-    project_dir: Path,
-    wheel: Path,
-    names: list[str],
-    baseline: pins.SysrootPin,
-    *,
-    offline: bool,
-    log: Callable[[str], None] = lambda _: None,
-    verbose: bool = False,
-) -> list[str]:
-    """Build ``names`` again from their sdists against the glibc baseline's sysroot (D25), with
-    the build host's compiler, and the project's own wheel when it is among them; the warnings,
-    if they keep the host's builds. Not offline: the rebuild drops uv's cached builds and
-    downloads the sdists again."""
-    listed, glibc = ", ".join(names), baseline.glibc
-    if offline:
-        return [f"{listed}: not rebuilt against the glibc {glibc} sysroot: the build is offline"]
-    cache = secure_directory(cache_root())  # D20, as every other way into the cache
-    try:
-        root = fetch_sysroot(baseline, cache)
-    except (SysrootError, PbsError) as exc:
-        return [f"{listed}: not rebuilt against the glibc {glibc} sysroot: {exc}"]
-    flags = build_flags(root, os.environ, baseline.layout)
-    try:
-        if canonicalize_name(parse_wheel_filename(wheel.name)[0]) in names:
-            wheel = rebuild_wheel(plan, project_dir, flags, log=log, verbose=verbose)
-        rebuild(plan, project_dir, wheel, names, flags, log=log, verbose=verbose)
-    except StagingError as exc:
-        reason = next((line for line in reversed(str(exc).splitlines()) if line.strip()), "")
-        return [f"{listed}: building from source against the glibc {glibc} sysroot failed, the "
-                f"build host's builds are packaged: {reason.strip()}"]  # fmt: skip
-    return []
 
 
 def settings_record(config: BuildConfig) -> dict[str, object]:
@@ -764,13 +723,13 @@ def _build(  # noqa: PLR0913, PLR0915  the build's state and the progress keywor
         index = SiteIndex.scan(plan.site)
         index.check_no_editable()
         if stale := built_here_above(index.dists.values(), baseline.baseline):
-            log(f"rebuilding {', '.join(stale)} against the glibc {baseline.glibc} sysroot")
-            failed = rebuild_on_baseline(plan, project.directory, wheel, stale, baseline,
-                                         offline=config.offline, log=log,
-                                         verbose=verbose)  # fmt: skip
-            warnings += failed
-            if not failed:
-                index = SiteIndex.scan(plan.site)
+            base = _version(baseline.baseline)
+            listed = ", ".join(f"{name} (glibc {_version(max(_glibc_needs(index.dists[name])))})"
+                               for name in stale)  # fmt: skip
+            was, needs = ("was", "needs") if len(stale) == 1 else ("were", "need")
+            raise BuildError(f"{listed} {was} compiled on this machine and {needs} a newer glibc "
+                             f"than the {base} the app is built for; build on a system whose "
+                             f"glibc is not newer than {base}")  # fmt: skip
         dist = attach_legacy_scripts(
             _installed_project(index, wheel, project, config), wheel, warnings)
         index.dists[dist.name] = dist

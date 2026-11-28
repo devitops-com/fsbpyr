@@ -12,21 +12,18 @@ import shlex
 import shutil
 import subprocess
 import sys
+from importlib.machinery import EXTENSION_SUFFIXES
 from pathlib import Path
-from typing import Any
 
 import pytest
 
 from fsbpyr import __version__
-from fsbpyr.build import TARGET_PYTHON, rebuild_on_baseline
+from fsbpyr.build import TARGET_PYTHON
 from fsbpyr.cli import main
 from fsbpyr.compat import zstd
-from fsbpyr.elf import glibc_requirement
 from fsbpyr.payload.reader import Executable
 from fsbpyr.payload.spec import ZSTD_FAST_LEVEL, ZSTD_LEVEL, Blob, stored_bytes
-from fsbpyr.runtime import pins
 from fsbpyr.runtime.registry import Runtime, cache_home
-from fsbpyr.staging import StagingPlan
 from fsbpyr.vcs import git_state, own_version, version_string
 
 from ..support import contain, localwheel, requires
@@ -304,41 +301,51 @@ def test_build_errors_are_reported(
     assert message in capsys.readouterr().err
 
 
-def test_the_projects_own_extension_is_rebuilt_against_the_glibc_sysroot(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_the_projects_own_extension_compiled_on_this_host_is_packed_and_runs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """cext's extension parses its argument with strtol. Built on a host with glibc 2.38 or
-    newer (trixie has 2.41), it binds __isoc23_strtol (GLIBC_2.38), above the 2.34 baseline;
-    against Debian 12's sysroot, strtol (GLIBC_2.2.5).
-    The build gets a uv cache of its own: `uv run`, which runs the tests, holds its cache shared
-    until pytest exits, and the rebuild's `uv cache clean` waits to hold it alone."""
+    """cext's extension parses its argument with Python's PyOS_strtol (parse.h) and needs only
+    errno of glibc: compiled on this host, it needs no glibc newer than the 2.34 baseline."""
     requires.tool("cc")
     project = _fixture("cext", tmp_path)
-    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / "uv-cache"))
-    host_builds: list[tuple[int, int] | None] = []
-
-    def staged_then_rebuilt(plan: StagingPlan, project_dir: Path, wheel: Path, names: list[str],
-                            baseline: pins.SysrootPin, **kwargs: Any) -> list[str]:  # fmt: skip
-        host_builds.extend(glibc_requirement(so.read_bytes())
-                           for so in (plan.site / "cext").glob("*.so"))  # fmt: skip
-        return rebuild_on_baseline(plan, project_dir, wheel, names, baseline, **kwargs)
-
-    monkeypatch.setattr("fsbpyr.build.rebuild_on_baseline", staged_then_rebuilt)
     executable = tmp_path / "bin" / "cext"
 
-    assert main(["build", str(project), "-o", str(executable)]) == 0
+    status = main(["build", str(project), "-o", str(executable)])
 
-    out, err = capsys.readouterr()
-    assert "rebuilding cext against the glibc 2.36 sysroot" in out
-    [host_build] = host_builds
-    assert host_build is not None and host_build > (2, 34)
+    err = capsys.readouterr().err
+    assert status == 0, err
     assert "glibc" not in err
     assert main(["inspect", "--json", str(executable)]) == 0
-    glibc = json.loads(capsys.readouterr().out)["glibc"]
-    assert tuple(map(int, glibc.split("."))) <= (2, 34)
+    report = json.loads(capsys.readouterr().out)
+    assert {"name": "cext", "version": "1.0.0", "source": "local"} in report["build_info"]["dists"]
+    extension = "cext/_native" + EXTENSION_SUFFIXES[0]
+    assert report["extension_modules"] == [extension]
+    assert extension in report["system_libraries"]["libc.so.6"]["needed_by"]  # errno
+    assert tuple(map(int, report["glibc"].split("."))) <= (2, 34)
     assert _run(executable, "21").stdout == "cext 42\n"
     # ctypes.CDLL of its own library by bare file name finds the bundled one (fixups)
     assert _run(executable, "--ctypes").stdout == "ctypes True\n"
+
+
+def test_a_build_stops_when_the_projects_own_extension_needs_a_newer_glibc(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """cext's extension with glibc's strtol in parse.h: built on a host with glibc 2.38 or newer
+    (trixie has 2.41), it binds __isoc23_strtol (GLIBC_2.38), above the 2.34 baseline: the build
+    stops and writes nothing."""
+    requires.tool("cc")
+    project = _fixture("cext", tmp_path)
+    (project / "src" / "cext" / "parse.h").write_text("#define PARSE strtol\n")
+    executable = tmp_path / "bin" / "cext"
+
+    status = main(["build", str(project), "-o", str(executable)])
+
+    err = capsys.readouterr().err
+    assert status == 1, f"exit {status}; this test needs a host with glibc 2.38 or newer:\n{err}"
+    assert ("fsbpyr: error: cext (glibc 2.38) was compiled on this machine and needs a newer "
+            "glibc than the 2.34 the app is built for; build on a system whose glibc is not "
+            "newer than 2.34\n") in err  # fmt: skip
+    assert not executable.parent.exists()
 
 
 # --- review regressions (Phase 4) -------------------------------------------------------------

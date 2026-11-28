@@ -36,8 +36,8 @@ from the source's syntax tree; "(lazy)" marks an import inside a function.
 ## What `fsbpyr build` does, step by step
 
 [`cli.py`](../src/fsbpyr/cli.py) decides the kind of input and the Python. For the Python
-this fsbpyr runs on, [`build.build`](../src/fsbpyr/build.py#L662)
-calls [`build._build`](../src/fsbpyr/build.py#L723),
+this fsbpyr runs on, [`build.build`](../src/fsbpyr/build.py#L621)
+calls [`build._build`](../src/fsbpyr/build.py#L682),
 which writes a new executable beside the output; `build` then smoke-tests it, puts it in place
 and links its commands. A `--glibc 2.28` build changes steps 8, 10, 12, 16 and 17
 ([below](#building-for-glibc-228)). In the diagrams, blue is build-time code, green files on
@@ -95,23 +95,23 @@ A step marked with some of the letters runs, or takes that branch, only for thos
 **Checks** (`build._build`)
 
 4. `_build` loads the project again, and
-   [`check_before_staging`](../src/fsbpyr/build.py#L419)
+   [`check_before_staging`](../src/fsbpyr/build.py#L378)
    refuses what `pyproject.toml` and the options already decide: a console script whose name is
    no command name when there are several, a `[project]` with no console script, no possible
    legacy script and no `__main__.py` or guarded module in its tree, an output path that is a
    directory, a version-control line in a requirements file uv reads with `--require-hashes`, and
    an undeclared extra. Scripts and extras are checked here only when `[project]` lists them
    statically, otherwise after staging.
-5. For B to E, [`load_package`](../src/fsbpyr/build.py#L439)
+5. For B to E, [`load_package`](../src/fsbpyr/build.py#L398)
    reads the files into a `loose.Package` ([`Package.load`](../src/fsbpyr/loose.py#L92) for B,
    C and D, warning about each file left out;
    [`Package.tool_binary`](../src/fsbpyr/loose.py#L143) for E). A package with no command fails
    the build unless `--entry` names one. Step 10 writes the wheel from this package, so the build
    checks the files it packages.
-6. [`staging.find_uv`](../src/fsbpyr/staging.py#L82)
+6. [`staging.find_uv`](../src/fsbpyr/staging.py#L81)
    requires uv on `PATH` before anything slow (D26), and `uv_version` gets its version for
    build_info.
-7. [`python_warnings`](../src/fsbpyr/build.py#L706)
+7. [`python_warnings`](../src/fsbpyr/build.py#L665)
    gives the version rule's warnings (a `.python-version` pin it ignores, say).
 8. [`runtime.registry.select_runtime`](../src/fsbpyr/runtime/registry.py#L312)
    returns the runtime: the one embedded in the running fsbpyr when its Python and glibc baseline
@@ -119,22 +119,22 @@ A step marked with some of the letters runs, or takes that branch, only for thos
    `requires-python` against the runtime's full version.
 9. [`Project.lock_source`](../src/fsbpyr/project.py#L212)
    chooses what the dependencies come from. For C and D with no lock source and no PEP 723
-   dependency, [`infer_dependencies`](../src/fsbpyr/build.py#L532)
+   dependency, [`infer_dependencies`](../src/fsbpyr/build.py#L491)
    follows the commands' imports ([`importcheck.check_command`](../src/fsbpyr/importcheck.py#L198));
    when the runtime lacks some and a venv is found
    ([`venvdeps.find_venv`](../src/fsbpyr/venvdeps.py#L59)),
    [`venvdeps.infer`](../src/fsbpyr/venvdeps.py#L182)
    pins the distributions that provide them; the lock source is then `inferred`, and a warning
    names the venv (`--strict` fails here).
-   [`lock_warnings`](../src/fsbpyr/build.py#L340)
+   [`lock_warnings`](../src/fsbpyr/build.py#L299)
    warns about an unlocked build, unpinned requirement lines, and a stale Poetry, PDM or Pipenv
    lock.
 
 **Staging**, in a temporary directory `fsbpyr-stage-*` that lives until the executable is written
 
-10. [`staging_plan`](../src/fsbpyr/staging.py#L183)
+10. [`staging_plan`](../src/fsbpyr/staging.py#L180)
     turns the lock source into uv commands, which
-    [`run_plan`](../src/fsbpyr/staging.py#L393)
+    [`run_plan`](../src/fsbpyr/staging.py#L348)
     runs: the project's wheel is made by `uv build` for A, by
     [`Package.write_wheel`](../src/fsbpyr/loose.py#L192)
     for B to E, then installed with the locked distributions for the glibc baseline
@@ -145,24 +145,22 @@ A step marked with some of the letters runs, or takes that branch, only for thos
     reads the staged site's `*.dist-info`, and
     [`check_no_editable`](../src/fsbpyr/closure.py#L107)
     refuses editable installs.
-12. [`built_here_above`](../src/fsbpyr/build.py#L200)
-    finds distributions uv built from sdists on this host whose native files need a newer glibc
-    than the baseline, and
-    [`rebuild_on_baseline`](../src/fsbpyr/build.py#L216)
-    builds them again against the sysroot of the baseline's pin (`runtime.pins.sysroot_for`,
-    `runtime.sysroot.fetch_sysroot` and `build_flags`, then `staging.rebuild_wheel` and
-    `staging.rebuild`): Debian 12's packages (glibc 2.36) for 2.34, Rocky Linux 8.10's RPMs for
-    2.28. The site is scanned again.
+12. [`built_here_above`](../src/fsbpyr/build.py#L194)
+    finds distributions uv built from sdists on this host, the project's own wheel among them,
+    whose native files need a newer glibc than the baseline. If there is one, the build stops
+    with a `BuildError` that names each with the glibc it needs, and says to build on a system
+    whose glibc is not newer than the baseline: code compiled on this host is never linked
+    against an older glibc than the one it was compiled with.
 13. `_installed_project` finds the project's distribution by the name of the wheel from step 10,
     and checks the extras step 4 could not.
     [`legacy.attach`](../src/fsbpyr/legacy.py#L39)
     makes the wheel's `#!python` legacy scripts commands (A only). For E,
-    [`tool_binary`](../src/fsbpyr/build.py#L593)
+    [`tool_binary`](../src/fsbpyr/build.py#L552)
     has [`tools.tool_scripts`](../src/fsbpyr/tools.py#L319)
     choose the tools and their scripts, and `tools.with_commands` makes them the project's own.
 14. [`SiteIndex.walk`](../src/fsbpyr/closure.py#L126)
     follows `Requires-Dist` under the runtime's markers. For B, C and D,
-    [`check_script_imports`](../src/fsbpyr/build.py#L562)
+    [`check_script_imports`](../src/fsbpyr/build.py#L521)
     skips, with a warning naming `file:line`, a command that imports what neither the project,
     the staged site nor the runtime holds; `--strict` fails on that, as does a build with no
     command left.
@@ -179,20 +177,20 @@ A step marked with some of the letters runs, or takes that branch, only for thos
     libraries ([`classify`](#classify)).
 16. The warnings are gathered: the walk's, the classifier's, `best_compression_unused` and
     `helper_interpreter_hints`.
-    [`glibc_report`](../src/fsbpyr/build.py#L154)
+    [`glibc_report`](../src/fsbpyr/build.py#L148)
     computes the oldest glibc the app runs on, and
     [`system.system_report`](../src/fsbpyr/system.py#L122)
     the system libraries the target must provide; both warn about needs above the baseline.
 17. An `assemble.App` collects the content and the app's build_info:
-    [`_provenance`](../src/fsbpyr/build.py#L263)
+    [`_provenance`](../src/fsbpyr/build.py#L222)
     gives `schema`, `lock`, `dists` and `settings` (through `manifest`), and `build` adds
     `project`, `fsbpyr_version`, `uv`, `glibc`, `glibc_baseline` (2.28 only), `system`,
     `zstd_level`, `native_compression`, `interpreter_reexec`, `git` (`vcs.git_state`) and, for
     fsbpyr itself only, `release_asset`.
-18. [`_check_entry_module`](../src/fsbpyr/build.py#L104)
+18. [`_check_entry_module`](../src/fsbpyr/build.py#L98)
     refuses an entry module that is neither in the app nor in the runtime, and a package entry
     without a `__main__` module; for a table it checks every target. With `--strict`,
-    [`check_strict`](../src/fsbpyr/build.py#L391)
+    [`check_strict`](../src/fsbpyr/build.py#L350)
     raises `StrictError` for any warning that counts. Nothing has been written yet.
 
 **Writing**
@@ -203,10 +201,10 @@ A step marked with some of the letters runs, or takes that branch, only for thos
     streams the executable into a new `.<name>.XXXX.tmp` beside the output. When `_build`
     returns, the spill is closed and the staging directory removed.
 20. Unless `--no-smoke`,
-    [`smoke_test`](../src/fsbpyr/build.py#L617)
+    [`smoke_test`](../src/fsbpyr/build.py#L576)
     runs the new file with `FSBPYR_SELFTEST=1`, which checks every command's target; with
     `--smoke-args`,
-    [`smoke_run`](../src/fsbpyr/build.py#L640)
+    [`smoke_run`](../src/fsbpyr/build.py#L599)
     also runs it as the app with those arguments.
 21. [`payload.writer.commit`](../src/fsbpyr/payload/writer.py#L633)
     renames the new file over the output, once `build` has removed an `<output>.sig`, and syncs
@@ -245,7 +243,7 @@ changes these steps:
 |---|---|---|
 | 8, runtime | the runtime embedded in the fsbpyr executable, its stub linked against Debian 12's glibc 2.36 sysroot | the executable's standard library with its release's stub linked against Rocky Linux 8.10's glibc 2.28 sysroot (`runtime.stubs.paired`); a developer build or a checkout: the cache's runtime, else a `RuntimeCacheError` naming `fsbpyr runtime build --glibc 2.28` |
 | 10, wheels | `--python-platform` `x86_64-manylinux_2_34` or `aarch64-manylinux_2_34` (`Target.platform_for`) | `x86_64-manylinux_2_28` or `aarch64-manylinux_2_28` |
-| 12, rebuild | of distributions built here that need more than glibc 2.34, against the Debian 12 sysroot | more than glibc 2.28, against the Rocky Linux 8.10 sysroot, read from its RPMs |
+| 12, built here | the build stops for a distribution built here that needs more than glibc 2.34 | more than glibc 2.28 |
 | 16, reports | glibc above 2.34, and libstdc++, libgcc_s and libz above the manylinux_2_34 limits ([`natives`](#natives)), warn | glibc above 2.28, and the manylinux_2_28 limits; the app's `glibc` is never below 2.28 |
 | 17, build_info | no `glibc_baseline`; `inspect` takes its absence as 2.34 | `glibc_baseline` `"2.28"` (`build.baseline_record`) |
 
@@ -397,7 +395,6 @@ the Python fsbpyr runs on, which is the app's.
 | `baseline_record(glibc)` | build_info's `glibc_baseline` entry, for 2.28 only. |
 | `signature_of(output)` | Where a detached signature of `output` goes: `<output>.sig`. |
 | `built_here_above(dists, baseline)` | Distributions built from sdists on this host (every wheel tag `linux_*`) with a native file that needs more than `baseline`. |
-| `rebuild_on_baseline(plan, project_dir, wheel, names, baseline, *, offline, log, verbose)` | Step 12, the project's own wheel too when among `names`; returns warnings when it cannot. |
 | `settings_record(config)` | build_info's `settings`. |
 | `best_compression_unused(*, best_compression, files)` | A warning when `--best-compression` has no native file to compress. |
 | `helper_interpreter_hints(modules, reexec)` | An `Uncounted` note naming packaged libraries known to start helper interpreters (`HELPER_INTERPRETERS`), unless `interpreter-reexec` is true. |
@@ -433,9 +430,8 @@ Rules it enforces:
   standard library module the build's Python lacks (`importcheck.REMOVED_IN`) it names the newest
   Python that has it (`--python 3.12` for one removed in 3.13), or says the script needs porting
   and, for `imp`, `distutils`, `asyncore`, `asynchat` and `smtpd`, what to use instead.
-- When a rebuild against the baseline's sysroot cannot be done (offline, a sysroot that cannot be
-  fetched, a failed rebuild with uv's last line), the host's build is packaged and a warning
-  says why.
+- A distribution built on this host that needs more than the baseline's glibc stops the build;
+  nothing is written.
 - Distributions installed but not reached by the dependency walk are packaged all the same, with a
   warning that they come from the lock or requirements file, except for C, D and E with a lock
   source or inferred pins.
@@ -450,7 +446,7 @@ Rules it enforces:
   `importcheck`, `legacy`, `links`, `loose`, `manifest`, `natives`, `pipenv`, `project`,
   `pyversion`, `staging`, `system`, `targets`, `text`, `tools`, `vcs`, `venvdeps`,
   `boot._fsbpyr_rt.commands`, `payload.format`, `payload.spec`, `payload.spill`,
-  `payload.writer`, `runtime.pbs`, `runtime.pins`, `runtime.registry`, `runtime.sysroot`.
+  `payload.writer`, `runtime.pins`, `runtime.registry`.
 - Imported by: `cli` (lazy).
 
 ## Project, settings, Python version
@@ -1043,7 +1039,7 @@ would ship pip.
 |---|---|
 | `StagingError` | The staging install could not be planned, or failed. |
 | `StagingOptions` | The runtime's Python, extras, offline, requirements file, uv platform, strict, the `loose.Package`, and the target's markers for converted locks. |
-| `StagingPlan` | The site-packages path, the wheel build command (empty when fsbpyr writes the wheel), the install commands, the wheel directory, extra environment, the command that drops uv's cached builds, the package, and whether the install of a requirements file demands hashes (`require_hashes`). |
+| `StagingPlan` | The site-packages path, the wheel build command (empty when fsbpyr writes the wheel), the install commands, the wheel directory, extra environment, the package, and whether the install of a requirements file demands hashes (`require_hashes`). |
 
 | Function | What it does |
 |---|---|
@@ -1052,8 +1048,6 @@ would ship pip.
 | `local_packages(lock, exclude)` | Packages a `uv.lock` builds from local sources, reinstalled every build because uv caches such builds by their `pyproject.toml`, not their sources. |
 | `staging_plan(project, source, uv, work, options)` | The plan for the lock source, with `SOURCE_DATE_EPOCH` added. |
 | `leave_tree_unchanged(project_dir)` | A context manager that removes the `*.egg-info` (in the project directory and one level below) and `build/` a build created in the source tree, never what existed before. |
-| `rebuild_wheel(plan, project_dir, env, *, log, verbose)` | The project's wheel built again with `env` added, into a new directory. |
-| `rebuild(plan, project_dir, wheel, names, env, *, log, verbose)` | Installs `names` again, built anew from their sdists with `env` added, after dropping uv's cached builds of them. |
 | `run_plan(plan, project_dir, *, log, verbose)` | Makes the wheel, runs the installs, returns the wheel. |
 
 Rules it enforces:
@@ -1066,8 +1060,6 @@ Rules it enforces:
 - A failing uv command, or a `uv --version` without a version, raises `StagingError` naming the
   step, with the end of uv's output (3000 characters). `--verbose` prints each command and passes
   uv's standard error through.
-- `rebuild` skips `uv venv` and adds `--reinstall-package` for each name; uv builds before it
-  installs, so a failed rebuild leaves the staged site as it was.
 
 - Imports: `closure`, `foreign`, `loose`, `pipenv`, `project`, `text`, `vcs`.
 - Imported by: `build`, `cli` (lazy).
@@ -1777,7 +1769,7 @@ lists `x86_64-linux-gnu`, `aarch64-linux-gnu`, `x86_64-linux-musl`, `aarch64-lin
 
 - Imports: nothing from fsbpyr.
 - Imported by: `build`, `cli` (lazy), `dispatch`, `elf`, `natives`, `selfupdate`,
-  `payload.spec`, `runtime.collect`, `runtime.registry`, `runtime.stubs`, `runtime.sysroot`.
+  `payload.spec`, `runtime.collect`, `runtime.registry`, `runtime.stubs`.
 
 ### `compat`
 

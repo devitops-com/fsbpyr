@@ -26,8 +26,6 @@ from fsbpyr.staging import (
     StagingPlan,
     find_uv,
     leave_tree_unchanged,
-    rebuild,
-    rebuild_wheel,
     run_plan,
     staging_plan,
     uv_version,
@@ -592,50 +590,6 @@ def test_run_plan_builds_and_installs_in_the_project_directory(tmp_path: Path) -
     assert (project_dir / "installed.txt").read_text().split() == [str(project_dir), f"{built}[x]"]
 
 
-def test_rebuild_forgets_the_cached_builds_then_repeats_the_installs(tmp_path: Path) -> None:
-    """uv reuses a wheel it built before whatever the flags (--refresh-package only revalidates
-    the index), so the cached builds of the named packages go first."""
-    calls = tmp_path / "calls.txt"
-    logged = ["sh", "-c", 'echo "$FLAGS $*" >> "$CALLS"', "sh"]
-    plan = StagingPlan(
-        site=tmp_path / "stage",
-        build=["false"],  # the wheel is built already
-        install=[
-            ["false", "venv", "stage"],
-            [*logged, "-r", "lock"],
-            [*logged, "--no-deps", WHEEL],
-        ],
-        wheel_dir=tmp_path / "wheel",
-        env={"CALLS": str(calls)},
-        forget=[*logged, "cache", "clean"],
-    )
-
-    rebuild(plan, tmp_path, tmp_path / "app.whl", ["posix-ipc"], {"FLAGS": "sysroot"})
-
-    assert calls.read_text().splitlines() == [
-        "sysroot cache clean posix-ipc",
-        "sysroot -r lock --reinstall-package posix-ipc",
-        f"sysroot --no-deps {tmp_path / 'app.whl'} --reinstall-package posix-ipc",
-    ]
-
-
-def test_rebuild_wheel_builds_the_project_again_into_a_new_directory(tmp_path: Path) -> None:
-    wheel = "demo-1.0-cp314-cp314-linux_x86_64.whl"
-    plan = StagingPlan(
-        site=tmp_path / "stage",
-        build=["sh", "-c", f'echo "$FLAGS" > "$0/{wheel}"', str(tmp_path / "wheel")],
-        install=[],
-        wheel_dir=tmp_path / "wheel",
-        env={"FLAGS": "host"},
-    )
-    first = run_plan(plan, tmp_path)
-
-    again = rebuild_wheel(plan, tmp_path, {"FLAGS": "sysroot"})
-
-    assert again.name == wheel and again.parent.parent == tmp_path and again != first
-    assert (first.read_text(), again.read_text()) == ("host\n", "sysroot\n")
-
-
 def test_run_plan_needs_exactly_one_wheel(tmp_path: Path) -> None:
     plan = StagingPlan(site=tmp_path, build=["true"], install=[], wheel_dir=tmp_path / "none")
 
@@ -736,7 +690,7 @@ def test_staging_leaves_the_users_source_date_alone(
     assert SOURCE_DATE_EPOCH not in _plan(tmp_path).env  # the environment passes it on
 
 
-def test_the_source_date_reaches_the_staging_and_the_rebuild(tmp_path: Path) -> None:
+def test_the_source_date_reaches_the_staging(tmp_path: Path) -> None:
     wheel = "demo-1.0-py3-none-any.whl"
     seen = tmp_path / "seen.txt"
     record = f'echo "$0 $SOURCE_DATE_EPOCH" >> {seen}'
@@ -750,15 +704,12 @@ def test_the_source_date_reaches_the_staging_and_the_rebuild(tmp_path: Path) -> 
             str(tmp_path / "work" / "wheel"),
         ],
         install=[["sh", "-c", record, "install"]],
-        forget=[],
     )
 
     run_plan(plan, tmp_path)
-    rebuild(plan, tmp_path, tmp_path / "app.whl", ["x"], {"CFLAGS": "-O2"})
-    rebuild_wheel(plan, tmp_path, {"CFLAGS": "-O2"})
 
     assert seen.read_text().splitlines() == [f"{step} {EPOCH_FLOOR}" for step in
-                                             ("build", "install", "install", "build")]  # fmt: skip
+                                             ("build", "install")]  # fmt: skip
 
 
 def test_a_hash_in_a_comment_is_no_hash_option() -> None:
