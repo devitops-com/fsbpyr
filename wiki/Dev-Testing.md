@@ -650,7 +650,7 @@ installed), and 3 when a pinned file can no longer be fetched (the pin needs ren
 ## Test files
 
 The counts are the test items pytest collects (`pytest --collect-only -q -p no:cacheprovider`,
-which runs no test): 4,864 in 153 files, on x86-64 under Python 3.14, with `FSBPYR_TEST_GLIBC`
+which runs no test): 4,863 in 153 files, on x86-64 under Python 3.14, with `FSBPYR_TEST_GLIBC`
 and `FSBPYR_CORPUS_APPS` unset; per-file counts come from the test ids. They include tests that
 fail on a host that lacks what they need. Some depend on the host and the Python
 ([Cases that do not apply](#cases-that-do-not-apply)):
@@ -666,12 +666,12 @@ on the two EL8 images, and `test_el8_apps_run_on_el8` is not generated.
 |---|---|---|
 | `tests/unit` (top level) | 29 | 945 |
 | `tests/unit/boot` | 23 | 387 |
-| `tests/unit/builder` | 19 | 793 |
+| `tests/unit/builder` | 19 | 792 |
 | `tests/unit/payload` | 11 | 441 |
 | `tests/unit/runtime` | 9 | 258 |
 | `tests/integration` | 17 | 858 |
 | `tests/e2e` | 45 | 1,182 |
-| All | 153 | 4,864 |
+| All | 153 | 4,863 |
 
 ### tests/unit (top level): 29 files, 945 tests
 
@@ -740,7 +740,7 @@ fixture ([Configuration and conftests](#configuration-and-conftests)). `test_fix
 | [`test_warning_frames.py`](../tests/unit/boot/test_warning_frames.py) | 3 | Import-time warnings with `stacklevel >= 2` name the importing module and show the payload file's source line. |
 | [`test_way.py`](../tests/unit/boot/test_way.py) | 27 | A cache root's way from `/` (`gc.way_problem`): owners and write permissions, sticky directories, symlinks, `..`, user namespaces, mapped uids, a walk that leaves a sticky directory (a symlink's absolute target, `..` back to it or above); the tool's cache and the collector refuse an untrusted way. |
 
-### tests/unit/builder: 19 files, 793 tests
+### tests/unit/builder: 19 files, 792 tests
 
 The build pipeline in-process, on trees made in `tmp_path`: fake site-packages, synthetic ELF
 objects from `tests/support/elf.py`, local distributions, the `foreign` fixture's hand-written
@@ -748,7 +748,7 @@ locks, fake `uv` scripts and the uv command lines a plan records.
 
 | File | Tests | What it tests, and how |
 |---|---|---|
-| [`test_build.py`](../tests/unit/builder/test_build.py) | 45 | `fsbpyr.build`: the smoke test and its error output, the output replaced only after it passes, stub and natives' glibc requirement against the baseline (`glibc_baseline` for 2.28 only), the distributions built here that need more than the baseline, `--strict`, `--offline`, and hints about unpinned requirements, sdists and helper interpreters. |
+| [`test_build.py`](../tests/unit/builder/test_build.py) | 44 | `fsbpyr.build`: the smoke test and its error output, the output replaced only after it passes, stub and natives' glibc requirement against the baseline (`glibc_baseline` for 2.28 only), `--strict`, `--offline`, and hints about unpinned requirements, sdists and helper interpreters. |
 | [`test_closure_and_classify.py`](../tests/unit/builder/test_closure_and_classify.py) | 83 | `fsbpyr.closure` and `fsbpyr.classify` on fake site-packages: the installed-dist index, the dependency walk, entry points, every file's class (modules, namespaces, natives, `.pth` files, fs-packages, shadowed modules, compression, spill), and the warnings and hints, among them main-guard reads next to `__file__` in the `__main__` module only. |
 | [`test_compiler.py`](../tests/unit/builder/test_compiler.py) | 10 | `fsbpyr.compiler`: worker processes compile what the build's process would, in order; small builds compile in-process; compile warnings come back with their line; main-guard reads scanned in the scripts root's commands only. |
 | [`test_early_checks.py`](../tests/unit/builder/test_early_checks.py) | 12 | Failures before uv stages anything: a script name that is no command, a static project without entry, a directory as output, an unknown extra. |
@@ -827,7 +827,7 @@ Writer and reader on specs from `make_spec`; edge cases from `tests/support/edge
 | File | Tests | What it tests, and how |
 |---|---|---|
 | [`test_baseline.py`](../tests/e2e/test_baseline.py) | 4 | Each glibc baseline's stub and sysroot: the default stub needs no glibc symbol above 2.34, one linked against Rocky Linux 8.10's sysroot none above 2.28; `launcher/glibc.c` compiles against both header sets. |
-| [`test_build.py`](../tests/e2e/test_build.py) | 53 | `fsbpyr build` on the fixtures: `hello` with `inspect --json --verify` and its SBOM, `clicky` from each lock source, the README quickstart, determinism and self-hosting, `cext` with its extension compiled on the host, packed and run (`ctypes` finds the library by file name), and stopped when glibc's `strtol` in its `parse.h` makes the extension need glibc 2.38, workspaces, dependency groups, editable requirements, the smoke test, `--strict`, `pylock.toml` hashes and a Poetry file dependency's, Poetry 1, projects without scripts, legacy `scripts=`, compile warnings, a failed build cleaned up. |
+| [`test_build.py`](../tests/e2e/test_build.py) | 53 | `fsbpyr build` on the fixtures: `hello` with `inspect --json --verify` and its SBOM, `clicky` from each lock source, the README quickstart, determinism and self-hosting, `cext` with its extension compiled on the host, packed and run (`ctypes` finds the library by file name), also when glibc's `strtol` in its `parse.h` makes the extension need glibc 2.38 (a warning, and the app needs 2.38), workspaces, dependency groups, editable requirements, the smoke test, `--strict`, `pylock.toml` hashes and a Poetry file dependency's, Poetry 1, projects without scripts, legacy `scripts=`, compile warnings, a failed build cleaned up. |
 | [`test_cache_root.py`](../tests/e2e/test_cache_root.py) | 30 | The launcher's cache root checks (marked `sanitized`): roots below directories others may write to, symlinks and loops, `..`, relative roots, user namespaces, another user's symlink; a refused cache directory stopping an app at its extension's import with `fsbpyr: cannot start <executable>: refusing cache directory <path>: ...` and exit 70. |
 | [`test_compat.py`](../tests/e2e/test_compat.py) | 44 | The `compat` fixture's matrix against the venv, the `mp` fixture's start methods, helper interpreters (also with `mp` an fs-package) and the instance limit, forged multiprocessing children, scripts through `sys.executable`, `sys.argv[0]`, the restart idiom, the `datafiles` checks, the build information tracing every dist to the lock. |
 | [`test_cores.py`](../tests/e2e/test_cores.py) | 6 | How many threads the launcher's parallel work runs on, through `probes/cores.c` on a pretend kernel: the CPUs the process may use, at most 8, also past the 1024 CPUs a `cpu_set_t` holds. |
@@ -840,7 +840,7 @@ Writer and reader on specs from `make_spec`; edge cases from `tests/support/edge
 | [`test_dispatch.py`](../tests/e2e/test_dispatch.py) | 6 | A project, and a single script, that exclude the running Python build through the variant: fsbpyr built from the checkout on another Python, served by `FakeReleases`. Needs that Python installed with uv. Marked `version_rule`. |
 | [`test_due.py`](../tests/e2e/test_due.py) | 29 | When a cache collection is due, through `probes/due.c` (`statvfs`, `getpwuid_r`, `opendir` and `syscall` wrapped): a detached idle-priority process, one start of many claiming the run, `FSBPYR_GC`, the root the boot code finds (the passwd entry's home, none at all, a removed working directory), descriptors closed without `close_range` or `/proc` too. |
 | [`test_edges.py`](../tests/e2e/test_edges.py) | 156 | The launcher, release and sanitized, on every edge case that leaves an executable (63 of 66) and every path case: refusing to start (exit 70), refusing the record, or accepting, as the table says, never crashing. The app walks its records with `tests/support/walk.py`. |
-| [`test_el8.py`](../tests/e2e/test_el8.py) | 15 | `fsbpyr build --glibc 2.28` on real runtimes: each stub's runtime id, `glibc >= 2.28` and `baseline   glibc 2.28` in the summary and `inspect`, the recorded `glibc_baseline`, runtime and `rocky8-glibc2.28-` sysroot, a manylinux_2_28 cryptography wheel, apps run on the host, `cext` with its extension compiled on the host, packed and run, and stopped when glibc's `strtol` in its `parse.h` makes the extension need more than glibc 2.28. Then this checkout as release v1.2.0, with the stub from a `FakeReleases` companion `el8-v1.2.0` or placed beside it, builds what the cache's runtime builds; without it, exit 1 and the plain message, and a default stub under the EL8 name is refused. |
+| [`test_el8.py`](../tests/e2e/test_el8.py) | 15 | `fsbpyr build --glibc 2.28` on real runtimes: each stub's runtime id, `glibc >= 2.28` and `baseline   glibc 2.28` in the summary and `inspect`, the recorded `glibc_baseline`, runtime and `rocky8-glibc2.28-` sysroot, a manylinux_2_28 cryptography wheel, apps run on the host, `cext` with its extension compiled on the host, packed and run, also when glibc's `strtol` in its `parse.h` makes the extension need glibc 2.38 (a warning, and the app needs 2.38). Then this checkout as release v1.2.0, with the stub from a `FakeReleases` companion `el8-v1.2.0` or placed beside it, builds what the cache's runtime builds; without it, exit 1 and the plain message, and a default stub under the EL8 name is refused. |
 | [`test_el8_use_cases.py`](../tests/e2e/test_el8_use_cases.py) | 4 | `--glibc 2.28` and the `glibc` setting with a directory of scripts, a single script whose PEP 723 block sets it, and the `multi` fixture, inspected and run. Needs `el8_runtime`; `make test` runs it. |
 | [`test_file_overlay.py`](../tests/e2e/test_file_overlay.py) | 14 | Files next to a script in a directory of scripts: the deployed file read while code is the payload's (the `pylib` hack, stale copies, tracebacks), argparse's `prog`, spawn and forkserver, `inspect.getsource`, self-restarts, the missing-file note; a packaged project's `__file__` stays inside. |
 | [`test_find_object.py`](../tests/e2e/test_find_object.py) | 2 | The stub's `_dl_find_object` wrapper (`launcher/glibc.c`) through `probes/find_object.c`: glibc's own where it has one, else the program headers giving the same object. |

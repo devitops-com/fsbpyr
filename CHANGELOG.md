@@ -210,17 +210,19 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   distributions' archives and the sysroots' packages among them are collected.
 
 ### Changed
-- **`fsbpyr build` stops when code compiled on the build machine needs a newer glibc than the app
-  is built for.** A dependency built from its sdist, or the project's own extension, whose native
-  files needed more than the baseline (glibc 2.34, or 2.28 with `--glibc 2.28`) was built again
-  with the build machine's compiler against the Debian 12 or Rocky Linux 8.10 sysroot, and where
-  that could not be done (offline, C++, a failed build) the build machine's result was packaged
-  with a warning. Code is no longer linked against an older glibc than the one it was compiled
-  with, even where that might work (owner, 2026-11-28): the build stops and writes nothing, with
-  an error that names each such distribution and the glibc it needs (`cext (glibc 2.38) was
-  compiled on this machine and needs a newer glibc than the 2.34 the app is built for`) and says
-  to build on a system whose glibc is not newer than the baseline. The tests of it no longer set a
-  uv cache of their own, which only the rebuild's `uv cache clean` needed.
+- **`fsbpyr build` packs code compiled on the build machine as it was compiled.** A dependency
+  built from its sdist, or the project's own extension, whose native files needed more than the
+  baseline (glibc 2.34, or 2.28 with `--glibc 2.28`) was built again with the build machine's
+  compiler against the Debian 12 or Rocky Linux 8.10 sysroot, and where that could not be done
+  (offline, C++, a failed build) the build machine's result was packaged with a warning. That
+  rebuild is gone: only fsbpyr's launcher is linked against a sysroot (owner, 2026-11-28). Such
+  code is now always packed as it was compiled, and the build warns when it needs more than the
+  baseline (`cext/_native.cpython-314-x86_64-linux-gnu.so needs glibc 2.38, more than the 2.34
+  baseline; on older systems it fails when imported`); the app then needs that glibc, as the
+  build's summary and `fsbpyr inspect` say. It runs on the machine it was built on; whether it
+  runs on systems with an older glibc is the user's to take care of, with a ready-made wheel for
+  the baseline instead of compiling, or otherwise. The tests of it no longer set a uv cache of
+  their own, which only the rebuild's `uv cache clean` needed.
 - **The runtime is python-build-standalone 20261110's: the same CPython 3.12.16, 3.13.18, 3.14.10
   and 3.15.2**, on x86-64 and aarch64; the x86-64 archives are still LLVM 23.1.3 bitcode (their
   PYTHON.json; the aarch64 ones were not read). It brings zlib 1.4 (was 1.3.2),

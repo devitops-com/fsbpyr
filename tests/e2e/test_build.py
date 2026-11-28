@@ -327,12 +327,12 @@ def test_the_projects_own_extension_compiled_on_this_host_is_packed_and_runs(
     assert _run(executable, "--ctypes").stdout == "ctypes True\n"
 
 
-def test_a_build_stops_when_the_projects_own_extension_needs_a_newer_glibc(
+def test_the_projects_own_extension_that_needs_a_newer_glibc_is_packed_with_a_warning_and_runs(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """cext's extension with glibc's strtol in parse.h: built on a host with glibc 2.38 or newer
-    (trixie has 2.41), it binds __isoc23_strtol (GLIBC_2.38), above the 2.34 baseline: the build
-    stops and writes nothing."""
+    (trixie has 2.41), it binds __isoc23_strtol (GLIBC_2.38), above the 2.34 baseline. It is
+    packed as compiled, with a warning, and the app needs glibc 2.38: it runs on this host."""
     requires.tool("cc")
     project = _fixture("cext", tmp_path)
     (project / "src" / "cext" / "parse.h").write_text("#define PARSE strtol\n")
@@ -341,11 +341,14 @@ def test_a_build_stops_when_the_projects_own_extension_needs_a_newer_glibc(
     status = main(["build", str(project), "-o", str(executable)])
 
     err = capsys.readouterr().err
-    assert status == 1, f"exit {status}; this test needs a host with glibc 2.38 or newer:\n{err}"
-    assert ("fsbpyr: error: cext (glibc 2.38) was compiled on this machine and needs a newer "
-            "glibc than the 2.34 the app is built for; build on a system whose glibc is not "
-            "newer than 2.34\n") in err  # fmt: skip
-    assert not executable.parent.exists()
+    assert status == 0, err
+    assert (f"fsbpyr: warning: cext/_native{EXTENSION_SUFFIXES[0]} needs glibc 2.38, more than the "
+            "2.34 baseline; on older systems it fails when imported\n") in err, (
+        f"this test needs a host with glibc 2.38 or newer:\n{err}")  # fmt: skip
+    assert main(["inspect", "--json", str(executable)]) == 0
+    assert json.loads(capsys.readouterr().out)["glibc"] == "2.38"
+    assert _run(executable, "21").stdout == "cext 42\n"
+    assert _run(executable, "--ctypes").stdout == "ctypes True\n"
 
 
 # --- review regressions (Phase 4) -------------------------------------------------------------

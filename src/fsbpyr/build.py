@@ -17,7 +17,7 @@ from . import pipenv, pyversion
 from .assemble import App, build_temporary, runtime_module_names
 from .boot._fsbpyr_rt.commands import parse
 from .bytecode import SUPPORTED_PYTHON
-from .classify import BUILTIN_FS_PACKAGES, Uncounted, _record_path, classify
+from .classify import BUILTIN_FS_PACKAGES, Uncounted, classify
 from .closure import (
     ClosureError,
     InstalledDist,
@@ -29,7 +29,7 @@ from .closure import (
     unknown_extras_error,
 )
 from .config import BuildConfig
-from .elf import ElfError, glibc_requirement, is_elf
+from .elf import ElfError, glibc_requirement
 from .entry import source_has_candidate
 from .foreign import stale as foreign_stale
 from .importcheck import REMOVED_IN, Unresolved, check_command, top_level_names
@@ -37,7 +37,6 @@ from .legacy import attach as attach_legacy_scripts
 from .links import LinkError, check_links, is_earlier_link, make_links
 from .loose import Package
 from .manifest import SCHEMA, LockError, built_here, dist_records, inferred_lock, lock_record
-from .natives import opened
 from .payload.format import NATIVE_KINDS, ModuleKind
 from .payload.spec import XZ_PRESET, Dist, File, Module
 from .payload.spill import Spill
@@ -173,38 +172,6 @@ def baseline_record(glibc: str) -> tuple[tuple[str, object], ...]:
     """build_info's ``glibc_baseline``, for an app built for another baseline than the default
     (D46); the default's build_info is what it always was."""
     return () if glibc == pins.DEFAULT_BASELINE else (("glibc_baseline", glibc),)
-
-
-def _glibc_needs(dist: InstalledDist) -> Iterable[tuple[int, int]]:
-    for rel in map(_record_path, dist.record):
-        path = dist.site / rel
-        if ".so" not in path.name or not path.is_file():
-            continue
-        with opened(path) as data:
-            if not is_elf(data[:4]):
-                continue
-            try:
-                need = glibc_requirement(data)
-            except ElfError:
-                continue
-        if need is not None:
-            yield need
-
-
-def built_here_above(dists: Iterable[InstalledDist], baseline: tuple[int, int]) -> list[str]:
-    """Dependencies built from their sdists on the build host (wheel tags ``linux_*``) whose
-    native files need a newer glibc than ``baseline``: they were compiled against the host's
-    glibc. A wheel from the index got its glibc from its tag (``--python-platform``)."""
-    found = []
-    for dist in dists:
-        wheel = dist.site / dist.dist_info / "WHEEL"
-        lines = wheel.read_text(errors="replace").splitlines() if wheel.is_file() else []
-        tags = [line.partition(":")[2].strip() for line in lines if line.startswith("Tag:")]
-        if not tags or not all(tag.rpartition("-")[2].startswith("linux_") for tag in tags):
-            continue
-        if any(need > baseline for need in _glibc_needs(dist)):
-            found.append(dist.name)
-    return sorted(found)
 
 
 def settings_record(config: BuildConfig) -> dict[str, object]:
@@ -679,7 +646,7 @@ def _make_output_dir(directory: Path, made: list[Path]) -> None:
     directory.mkdir(parents=True, exist_ok=True)
 
 
-def _build(  # noqa: PLR0913, PLR0915  the build's state and the progress keyword; one pass
+def _build(  # noqa: PLR0913  the build's state and the progress keyword
     directory: Path,
     config: BuildConfig,
     log: Callable[[str], None],
@@ -722,14 +689,6 @@ def _build(  # noqa: PLR0913, PLR0915  the build's state and the progress keywor
         wheel = run_plan(plan, project.directory, log=log, verbose=verbose)
         index = SiteIndex.scan(plan.site)
         index.check_no_editable()
-        if stale := built_here_above(index.dists.values(), baseline.baseline):
-            base = _version(baseline.baseline)
-            listed = ", ".join(f"{name} (glibc {_version(max(_glibc_needs(index.dists[name])))})"
-                               for name in stale)  # fmt: skip
-            was, needs = ("was", "needs") if len(stale) == 1 else ("were", "need")
-            raise BuildError(f"{listed} {was} compiled on this machine and {needs} a newer glibc "
-                             f"than the {base} the app is built for; build on a system whose "
-                             f"glibc is not newer than {base}")  # fmt: skip
         dist = attach_legacy_scripts(
             _installed_project(index, wheel, project, config), wheel, warnings)
         index.dists[dist.name] = dist

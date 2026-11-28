@@ -1,8 +1,8 @@
 /* The number in the argument, parsed with the function parse.h names, doubled. That is Python's
    PyOS_strtol, and of glibc the extension needs only errno (GLIBC_2.2.5, GLIBC_2.17 on aarch64)
-   wherever it is compiled. The tests of a build that stops name glibc's strtol there instead:
-   glibc 2.38 redirects strtol to __isoc23_strtol (GLIBC_2.38) under _GNU_SOURCE, which Python.h
-   defines, so a build against glibc 2.38 or newer needs that version. */
+   wherever it is compiled. The tests of an extension above the baseline name glibc's strtol
+   there instead: glibc 2.38 redirects strtol to __isoc23_strtol (GLIBC_2.38) under _GNU_SOURCE,
+   which Python.h defines, so a build against glibc 2.38 or newer needs that version. */
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 #include <errno.h>

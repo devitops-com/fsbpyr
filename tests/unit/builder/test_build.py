@@ -15,7 +15,6 @@ from fsbpyr.build import (
     baseline_record,
     best_compression_unused,
     build,
-    built_here_above,
     check_strict,
     glibc_report,
     helper_interpreter_hints,
@@ -344,20 +343,6 @@ def _installed(site: Path, name: str, tag: str, files: dict[str, bytes]) -> None
         (site / rel).write_bytes(data)
     lines = [f"{rel},," for rel in files] + [f"{info.name}/{f},," for f in ("METADATA", "WHEEL")]
     (info / "RECORD").write_text("\n".join([*lines, f"{info.name}/RECORD,,"]) + "\n")
-
-
-def test_dependencies_built_here_that_need_more_than_the_baseline_are_found(tmp_path: Path) -> None:
-    new = make_elf(versions=(("libc.so.6", ("GLIBC_2.2.5", "GLIBC_2.34")),))
-    old = make_elf(versions=(("libc.so.6", ("GLIBC_2.17",)),))
-    _installed(tmp_path, "native_src", "cp314-cp314-linux_x86_64", {"native_src.so": new})
-    _installed(tmp_path, "native_wheel", "cp314-cp314-manylinux_2_34_x86_64",
-               {"native_wheel.so": new})  # fmt: skip
-    _installed(tmp_path, "old_src", "cp314-cp314-linux_x86_64", {"old_src.so": old})
-    _installed(tmp_path, "pure_src", "py3-none-any", {"pure_src.py": b"x = 1\n"})
-
-    found = built_here_above(SiteIndex.scan(tmp_path).dists.values(), (2, 28))
-
-    assert found == ["native-src"]  # a wheel from the index got its glibc from its tag
 
 
 def _file(kind: FileKind) -> File:

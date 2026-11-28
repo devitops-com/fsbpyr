@@ -1,7 +1,7 @@
 // fsbpyr build, from command line to executable (v0.30.0): cli.build_command, then build.build
 // and build._build. Each phase is a box whose numbered steps run in order; an input points at the
 // step that reads it. A to E are the kinds of input of build-inputs.dot: a step marked with
-// some of them runs, or takes that branch, only for those. Steps 4 to 21 are build.build;
+// some of them runs, or takes that branch, only for those. Steps 4 to 20 are build.build;
 // build_command then prints the result and, with a signing key, signs the output.
 // Italic lines are what a --glibc 2.28 build (EL8) does differently.
 digraph build_pipeline {
@@ -33,26 +33,25 @@ digraph build_pipeline {
       <TR><TD COLSPAN="2"><B>staging</B></TD></TR>
       <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s10">10</TD><TD ALIGN="LEFT" BALIGN="LEFT">staging.staging_plan, run_plan:<BR/>A: uv build; B to E:<BR/>Package.write_wheel;<BR/>manylinux_2_34 wheels,<BR/><I>2.28: manylinux_2_28</I></TD></TR>
       <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s11">11</TD><TD ALIGN="LEFT" BALIGN="LEFT">closure.SiteIndex.scan,<BR/>check_no_editable</TD></TR>
-      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s12">12</TD><TD ALIGN="LEFT" BALIGN="LEFT">build.built_here_above: built<BR/>here above glibc 2.34, the<BR/>build stops;<BR/><I>2.28: above 2.28</I></TD></TR>
-      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s13">13</TD><TD ALIGN="LEFT" BALIGN="LEFT">A: legacy.attach;<BR/>E: tools.tool_scripts</TD></TR>
-      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s14">14</TD><TD ALIGN="LEFT" BALIGN="LEFT">SiteIndex.walk; B, C, D:<BR/>build.check_script_imports;<BR/>closure.resolve_entry</TD></TR>
+      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s12">12</TD><TD ALIGN="LEFT" BALIGN="LEFT">A: legacy.attach;<BR/>E: tools.tool_scripts</TD></TR>
+      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s13">13</TD><TD ALIGN="LEFT" BALIGN="LEFT">SiteIndex.walk; B, C, D:<BR/>build.check_script_imports;<BR/>closure.resolve_entry</TD></TR>
     </TABLE>>];
 
   content [shape=plain style="" label=<
     <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" STYLE="rounded" BGCOLOR="#eef3fb" COLOR="#4a6fa5">
       <TR><TD COLSPAN="2"><B>content</B></TD></TR>
-      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s15">15</TD><TD ALIGN="LEFT" BALIGN="LEFT">classify.classify</TD></TR>
-      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s16">16</TD><TD ALIGN="LEFT" BALIGN="LEFT">build.glibc_report,<BR/>system.system_report;<BR/><I>2.28: glibc 2.28 and the</I><BR/><I>manylinux_2_28 limits</I></TD></TR>
-      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s17">17</TD><TD ALIGN="LEFT" BALIGN="LEFT">build_info (manifest, vcs),<BR/>assemble.App;<BR/><I>2.28: glibc_baseline</I></TD></TR>
-      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s18">18</TD><TD ALIGN="LEFT" BALIGN="LEFT">build._check_entry_module,<BR/>check_strict</TD></TR>
+      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s14">14</TD><TD ALIGN="LEFT" BALIGN="LEFT">classify.classify</TD></TR>
+      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s15">15</TD><TD ALIGN="LEFT" BALIGN="LEFT">build.glibc_report,<BR/>system.system_report;<BR/><I>2.28: glibc 2.28 and the</I><BR/><I>manylinux_2_28 limits</I></TD></TR>
+      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s16">16</TD><TD ALIGN="LEFT" BALIGN="LEFT">build_info (manifest, vcs),<BR/>assemble.App;<BR/><I>2.28: glibc_baseline</I></TD></TR>
+      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s17">17</TD><TD ALIGN="LEFT" BALIGN="LEFT">build._check_entry_module,<BR/>check_strict</TD></TR>
     </TABLE>>];
 
   writing [shape=plain style="" label=<
     <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" STYLE="rounded" BGCOLOR="#eef3fb" COLOR="#4a6fa5">
       <TR><TD COLSPAN="2"><B>writing</B></TD></TR>
-      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s19">19</TD><TD ALIGN="LEFT" BALIGN="LEFT">assemble.build_temporary</TD></TR>
-      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s20">20</TD><TD ALIGN="LEFT" BALIGN="LEFT">build.smoke_test, smoke_run</TD></TR>
-      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s21">21</TD><TD ALIGN="LEFT" BALIGN="LEFT">payload.writer.commit;<BR/>several commands:<BR/>links.make_links; with a key:<BR/>signing.sign_output</TD></TR>
+      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s18">18</TD><TD ALIGN="LEFT" BALIGN="LEFT">assemble.build_temporary</TD></TR>
+      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s19">19</TD><TD ALIGN="LEFT" BALIGN="LEFT">build.smoke_test, smoke_run</TD></TR>
+      <TR><TD ALIGN="RIGHT" VALIGN="TOP" PORT="s20">20</TD><TD ALIGN="LEFT" BALIGN="LEFT">payload.writer.commit;<BR/>several commands:<BR/>links.make_links; with a key:<BR/>signing.sign_output</TD></TR>
     </TABLE>>];
 
   cli -> checks -> staging -> content -> writing;
@@ -83,7 +82,7 @@ digraph build_pipeline {
   uv -> staging:s10:w;
   lock -> staging:s10:w;
   index -> staging:s10:w;
-  key -> writing:s21:w;
+  key -> writing:s20:w;
   writing -> out;
 
   { rank=same; projdir; cli; }

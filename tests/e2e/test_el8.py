@@ -266,26 +266,29 @@ def test_the_projects_own_extension_compiled_on_this_host_is_packed_and_runs_for
     assert _run(executable, tmp_path / "cache", "--ctypes").stdout == "ctypes True\n"
 
 
-def test_a_build_stops_when_the_projects_own_extension_needs_more_than_glibc_2_28(
+def test_the_projects_own_extension_that_needs_more_than_glibc_2_28_is_packed_with_a_warning(
     tmp_path: Path, el8_runtime: registry.Runtime, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """cext's extension with glibc's strtol in parse.h binds __isoc23_strtol (GLIBC_2.38) when
-    the host builds it, above the 2.28 baseline of --glibc 2.28: the build stops and writes
-    nothing."""
+    the host builds it, above the 2.28 baseline of --glibc 2.28. It is packed as compiled, with a
+    warning, and the app needs glibc 2.38: it runs on this host."""
     requires.tool("cc")
     project = tmp_path / "cext"
     shutil.copytree(FIXTURES / "cext", project)
     (project / "src" / "cext" / "parse.h").write_text("#define PARSE strtol\n")
     executable = tmp_path / "bin" / "cext"
 
-    status = main(["build", str(project), "-o", str(executable), "--glibc", BASELINE])
+    _build(project, executable, "--glibc", BASELINE)
 
     err = capsys.readouterr().err
-    assert status == 1, f"exit {status}; this test needs a host with glibc 2.38 or newer:\n{err}"
-    assert ("fsbpyr: error: cext (glibc 2.38) was compiled on this machine and needs a newer "
-            "glibc than the 2.28 the app is built for; build on a system whose glibc is not "
-            "newer than 2.28\n") in err  # fmt: skip
-    assert not executable.parent.exists()
+    assert (f"fsbpyr: warning: cext/_native{EXTENSION_SUFFIXES[0]} needs glibc 2.38, more than the "
+            "2.28 baseline; on older systems it fails when imported\n") in err, (
+        f"this test needs a host with glibc 2.38 or newer:\n{err}")  # fmt: skip
+    assert main(["inspect", "--json", str(executable)]) == 0
+    assert json.loads(capsys.readouterr().out)["glibc"] == "2.38"
+    result = _run(executable, tmp_path / "cache", "21")
+    assert result.stdout == "cext 42\n", result.stderr
+    assert _run(executable, tmp_path / "cache", "--ctypes").stdout == "ctypes True\n"
 
 
 # --- a release fsbpyr -------------------------------------------------------------------------

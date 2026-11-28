@@ -88,7 +88,7 @@ Rows that name no setting need none.
 |---|---|---|
 | imports pure-Python packages and compiled extensions | all; `pandas-csv`, `scipy`, `fitting`, `qutip` nothing else | modules from memory, extensions from the cache |
 | loads extensions with bundled shared libraries | `psycopg`, `messaging`, `lxml`, `pillow`, `faiss`, `dataframes` | extracts them with the extension that needs them |
-| has an extension compiled on the build machine | `regex` (a dependency compiled from its sdist, run against its own tests); `cext` in the fixtures (the project's own) | packs it as compiled, a dependency recorded as `built-from-sdist`; stops the build when it needs a newer glibc than the app is built for |
+| has an extension compiled on the build machine | `regex` (a dependency compiled from its sdist, run against its own tests); `cext` in the fixtures (the project's own) | packs it as compiled, a dependency recorded as `built-from-sdist`; warns when it needs a newer glibc than the app is built for, and the app then needs that glibc |
 | uses an extension built with mypyc | `black`; `charset_normalizer` in the `compat` fixture | a mypyc package's `__path__` is its cache directory; data files next to it need `fs-packages` (`black`) |
 | reads data files next to its `__file__` | `flask-jinja`, `django`, `sklearn`, `astropy`, `pint`, `statsmodels`, `optuna`, `materials`, `pyscf`, `geo`, `nlp`, `vision`, `transformers`, `lightning` | `fs-packages` |
 | reads its data through `importlib.resources` | `validation` | served from the payload |
