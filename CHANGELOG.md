@@ -284,6 +284,17 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   at while it runs. A project without a wheel for its Python is left out, as the tests leave it
   out, and named at the end; any other failure shows uv's message and the script ends with status
   1.
+- **`make test-pythons` runs `make test` on every supported Python, two at a time** (`SESSIONS`;
+  owner, 2026-11-28; `PYTHONS` lists them): in this checkout, the default Python's in `.venv` and
+  the others' in `.venv-3.X`, each session with an equal share of 80% of the machine's memory as
+  its `TEST_MEMORY`, pytest's cache provider off and its output in
+  `TESTTMP/fsbpyr-test-logs/3.X.log` (`tools/test-session.sh`). A session that ends starts the
+  next, all run when one fails, and a line says when each starts and how it ended. The sessions
+  leave their builds of local projects in uv's cache (`FSBPYR_TEST_PRUNE_LATER`): removed at
+  each session's end, they would include those of the sessions still running. The target
+  removes them once the last session has ended (`tests/support/local_builds.py`, moved out of
+  `tests/conftest.py`, which still removes a plain run's at its end). The four took 904 s one
+  after the other; two side by side took 290 s for the pair.
 - **The tests no longer compare builds made in a changed environment.**
   `test_builds_do_not_depend_on_the_build_environment` (four cases) built `clicky` again under
   another active virtual environment, from another path, with umask 077, other cache directories

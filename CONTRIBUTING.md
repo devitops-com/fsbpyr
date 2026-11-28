@@ -113,8 +113,9 @@ it lacks. Install everything under "What the tests need" below before you run th
 `make test` all of it but the corpus, and `make test-corpus` the corpus. `make check-c` runs
 clang's static analyzer over the launcher's C sources and exits 1 when the analyzer has
 findings, which fails full-suite.yml's run. Every target that
-checks or tests but `make test-vm` takes `PYTHON=3.X` (3.12 to 3.15, on the command line only)
-to run on that Python's variant, but `make test-corpus` the default one only. The end-to-end tests
+checks or tests but `make test-vm` and `make test-pythons` (every Python) takes `PYTHON=3.X`
+(3.12 to 3.15, on the command line only) to run on that Python's variant, but `make test-corpus`
+the default one only. The end-to-end tests
 use a cached runtime or build one, which needs clang and lld 23 or newer: the `make` targets
 put LLVM's clang and lld 23 that `tools/release/llvm23` pins first on PATH (fetched once, see
 [Building from source](#building-from-source)); run directly, they fail without a clang 23 on
@@ -179,6 +180,18 @@ The tiers, from fastest to most complete:
   it; about 2.5 minutes on 24 cores). A test whose tool or environment is missing fails,
   naming it: root's own directories, a second user, a supplementary group, strace, groff,
   podman and the rest of "What the tests need".
+- `make test-pythons`: `make test` on every supported Python (`PYTHONS`, 3.12 to 3.15),
+  `SESSIONS` at a time (default 2) in this checkout, the default Python's in `.venv` and the
+  others' in `.venv-3.X`. A session that ends starts the next, all run even when one fails, and
+  the target fails when any did. The sessions leave the builds of local projects they cached in
+  uv's cache, which the target removes once the last has ended. Each session's `TEST_MEMORY` is
+  an equal share of 80% of the
+  machine's memory, about 25 GiB with two sessions on 62 GiB: one session takes 17.3 GiB there
+  with file cache, which the limit counts. The terminal gets a line when a session starts,
+  naming its log (`TESTTMP/fsbpyr-test-logs/3.X.log`, kept until the next run), and one when it
+  ends: passed or FAILED, its seconds and pytest's summary line. On 24 cores the four took 904 s
+  one after the other; two side by side took 290 s for the pair, four 482 s with the cores full
+  (owner, 2026-11-28); three at a time are not measured.
 - `make test-corpus`: the corpus (`tests/corpus`: 65 applications, each built and compared with
   its venv), on the default Python only (another `PYTHON=3.X` stops it), in 8 processes. It
   needs the network (gigabytes of wheels on a first run, kept in uv's cache) and up to a few

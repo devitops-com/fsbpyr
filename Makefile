@@ -42,7 +42,7 @@ else
 WITH_LLVM23 := clang23="$$(bash tools/bootstrap.sh --llvm23)" && export PATH="$${clang23%/*}:$$PATH" &&
 endif
 
-.PHONY: help bootstrap build install uninstall test test-ci test-prereqs test-fetch test-container test-corpus test-portability test-el8 test-el8-stub test-el8-portability test-vm perf mutate check check-c release-prep release release-assets release-sign release-audit release-check mirror wiki-lint wiki-build wiki-publish clean
+.PHONY: help bootstrap build install uninstall test test-pythons test-ci test-prereqs test-fetch test-container test-corpus test-portability test-el8 test-el8-stub test-el8-portability test-vm perf mutate check check-c release-prep release release-assets release-sign release-audit release-check mirror wiki-lint wiki-build wiki-publish clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -139,6 +139,33 @@ JOBS ?= 8
 
 test: ## Run the test suite but the corpus in JOBS processes (default 8; temporary files in a directory under TESTTMP, ~/tmp, removed afterwards)
 	$(TESTENV) $(CONTAINED) $(UVRUN) pytest -n $(JOBS) --dist loadfile --ignore=tests/e2e/test_corpus.py
+
+# `make test` on every Python of PYTHONS, SESSIONS at a time, in this checkout: the default
+# Python's in .venv, the others' in .venv-3.X, each run by tools/test-session.sh. A session that
+# ends starts the next; all run when one fails, and the target fails when any did. The terminal
+# gets a line when a session starts and one when it ends; its output is in
+# TESTTMP/fsbpyr-test-logs/3.X.log, kept until the next run. LLVM 23 is fetched, if it is not
+# yet, before the first session starts. The sessions leave their builds of local projects in uv's
+# cache (FSBPYR_TEST_PRUNE_LATER), since each would remove at its end the builds the others are
+# using; once xargs has ended, passed or failed, tests/support/local_builds.py removes those
+# cached since the target started. An interrupt ends the target before that: nothing is removed,
+# as nothing is when `make test` is killed. Each session's TEST_MEMORY is an equal share of 80% of
+# the machine's memory: the limit counts file cache too (one of 10 GiB had a worker killed while
+# the processes used 8.7 GiB). Measured on 24 cores and 62 GiB (owner, 2026-11-28): one session
+# alone 226 s, at most 8.8 GiB of process and kernel memory (17.3 GiB with file cache); two side
+# by side 290 s for both, 18.1 GiB (35.2 GiB), the cores 66% busy; four side by side 482 s,
+# 37.3 GiB, the cores 90% busy and each session twice as slow: four fill the cores. The four one
+# after the other took 904 s. Three at a time is not measured.
+PYTHONS ?= 3.12 3.13 3.14 3.15
+SESSIONS ?= 2
+SESSION_MEMORY = $(shell awk -v sessions='$(SESSIONS)' '/^MemTotal:/ { printf "%d", $$2 * 1024 * 0.8 / sessions }' /proc/meminfo)
+
+test-pythons: ## Run `make test` on every supported Python, SESSIONS at a time (default 2), each one's log in TESTTMP/fsbpyr-test-logs
+	@[ "$(origin PYTHON)" != "command line" ] || { echo "ERROR: test-pythons runs make test on every Python of PYTHONS; PYTHON=3.X is for one" >&2; exit 1; }
+	$(if $(shell [ '$(SESSIONS)' -ge 1 ] 2>/dev/null && echo yes),,$(error SESSIONS=$(SESSIONS): the number of sessions at a time, 1 or more))
+	$(WITH_LLVM23) started=$$(date +%s) && { printf '%s\n' $(PYTHONS) \
+		| xargs -n 1 -P $(SESSIONS) bash tools/test-session.sh "$(TESTTMP)/fsbpyr-test-logs" $(SESSION_MEMORY); \
+		status=$$?; $(UVRUN) python -m tests.support.local_builds "$$started"; exit "$$status"; }
 
 # The core of the suite, quicker than `make test`: unit and integration tests, real builds,
 # executables run with the release launcher, and a real executable's boot imports and
