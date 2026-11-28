@@ -7,13 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from fsbpyr import targets
 from fsbpyr.runtime import ar
 from fsbpyr.runtime.pbs import PbsError, download
 from fsbpyr.runtime.pins import SysrootPin
 from fsbpyr.runtime.sysroot import (
     SysrootError,
-    build_flags,
     extract_deb,
     extract_rpm,
     fetch_sysroot,
@@ -167,22 +165,6 @@ def test_downloads_must_use_https(tmp_path: Path) -> None:
         download("http://example.invalid/a.deb", "0" * 64, tmp_path / "a.deb")
 
 
-def test_build_flags_point_the_host_compiler_at_the_sysroot(tmp_path: Path) -> None:
-    root = tmp_path / "sysroot"
-    (root / f"usr/lib/gcc/{MULTIARCH}/8").mkdir(parents=True)
-
-    flags = build_flags(root, {"CFLAGS": "-O2", "CPPFLAGS": "-DX"})
-
-    cflags, ldflags = flags["CFLAGS"].split(), flags["LDFLAGS"].split()
-    assert cflags == [f"--sysroot={root}", "-isystem", f"{root}/usr/include/{MULTIARCH}",
-                      "-O2"]  # the caller's own flags last  # fmt: skip
-    assert ldflags == [f"--sysroot={root}", f"-B{root}/usr/lib/{MULTIARCH}",
-                       f"-B{root}/usr/lib/gcc/{MULTIARCH}/8",  # crtbeginS.o, libgcc
-                       f"-L{root}/usr/lib/{MULTIARCH}",
-                       f"-L{root}/lib/{MULTIARCH}"]  # fmt: skip
-    assert "CPPFLAGS" not in flags
-
-
 def test_an_rpm_is_extracted_as_a_deb_is_less_what_linking_never_reads(tmp_path: Path) -> None:
     package = rpms.rpm([
         rpms.file("./usr/lib64/libc.so.6", b"ELF"),
@@ -261,32 +243,3 @@ def test_fetch_of_debs_makes_no_lib_links(tmp_path: Path) -> None:
 
     root = fetch_sysroot(pin, cache)
     assert not (root / "lib64").exists() and not (root / "lib").exists()
-
-
-def _host(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
-    monkeypatch.setattr(targets, "host_target", lambda: targets.target_named(name))
-
-
-def test_build_flags_of_the_red_hat_layout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _host(monkeypatch, "x86_64-linux-gnu")
-    root = tmp_path / "sysroot"
-    (root / "usr/lib/gcc/x86_64-redhat-linux/8").mkdir(parents=True)
-
-    flags = build_flags(root, {"CFLAGS": "-O2", "LDFLAGS": "-Wl,-z,now"}, "redhat")
-
-    assert flags["CFLAGS"] == f"--sysroot={root} -O2"  # headers: where --sysroot looks
-    assert flags["LDFLAGS"].split() == [
-        f"--sysroot={root}", f"-B{root}/usr/lib64", f"-B{root}/usr/lib/gcc/x86_64-redhat-linux/8",
-        f"-L{root}/usr/lib64", "-Wl,-z,now"]  # fmt: skip
-
-
-def test_aarch64_red_hat_flags_add_no_outline_atomics_flag(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Rocky's libgcc.a (gcc 8.5) has the __aarch64_* helpers, and gcc older than 10 rejects
-    -mno-outline-atomics: the flags are the x86-64 ones."""
-    _host(monkeypatch, "aarch64-linux-gnu")
-    root = tmp_path / "sysroot"
-    (root / "usr/lib/gcc/aarch64-redhat-linux/8").mkdir(parents=True)
-
-    assert build_flags(root, {}, "redhat")["CFLAGS"] == f"--sysroot={root}"

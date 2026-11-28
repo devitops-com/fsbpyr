@@ -30,6 +30,14 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   release's: the start of two apps and their peak RSS, the integrity check, a build and `inspect
   --verify`, interleaved round by round, as a table for `docs/performance.md`, which every release
   now records (owner, 2026-11-08). It gates nothing. The first table, 0.31.0 against 0.30.0, is in.
+- **The corpus app `regex` runs a C extension compiled on the build machine against its own
+  tests.** The compiled code of every other corpus app comes from wheels that their maintainers
+  built and test; regex's `_regex.c` is compiled here from its sdist (`[tool.uv]
+  no-binary-package`, which the test's venv and the build both follow), a wheel nobody has
+  tested, and the app runs the tests that come in that sdist (`regex/tests/test_regex.py`, 105
+  of them) in the venv and in the executable. The corpus test now also fails unless the build
+  records each package of an app's `sdists` as `built-from-sdist`, so a wheel from the index
+  packed in its place does not pass.
 
 ### Fixed
 - **`fsbpyr build` no longer warns that uv is not the one that built fsbpyr.** Every build with
@@ -118,10 +126,6 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   4095 bytes of a symlink's target, so a longer one, which a FUSE or NFS server can give, was cut
   short and a different path was checked. A target that fills the 4096-byte buffer is now refused
   (`File name too long`). One of 4095 bytes, the longest `symlink()` makes, is still followed.
-- **A build that only rebuilds native wheels against the sysroot makes the cache root private too.**
-  It fetched the sysroot into the cache root without checking the root's owner or its way, or
-  forcing it to 0700, which every other way into the cache does (D20); with a fresh cache under
-  umask 002 the root came out 0775. A refused root is now the same error as on the other paths.
 - **A crash note no longer names an error the app hid with `raise ... from None`.** The notes for a
   file read inside the executable (`--fs-package`) and, on Python 3.15, for a module not in the
   executable followed the exception chain past `from None`, which the traceback does not show. They
@@ -206,6 +210,19 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   distributions' archives and the sysroots' packages among them are collected.
 
 ### Changed
+- **`fsbpyr build` packs code compiled on the build machine as it was compiled.** A dependency
+  built from its sdist, or the project's own extension, whose native files needed more than the
+  baseline (glibc 2.34, or 2.28 with `--glibc 2.28`) was built again with the build machine's
+  compiler against the Debian 12 or Rocky Linux 8.10 sysroot, and where that could not be done
+  (offline, C++, a failed build) the build machine's result was packaged with a warning. That
+  rebuild is gone: only fsbpyr's launcher is linked against a sysroot (owner, 2026-11-28). Such
+  code is now always packed as it was compiled, and the build warns when it needs more than the
+  baseline (`cext/_native.cpython-314-x86_64-linux-gnu.so needs glibc 2.38, more than the 2.34
+  baseline; on older systems it fails when imported`); the app then needs that glibc, as the
+  build's summary and `fsbpyr inspect` say. It runs on the machine it was built on; whether it
+  runs on systems with an older glibc is the user's to take care of, with a ready-made wheel for
+  the baseline instead of compiling, or otherwise. The tests of it no longer set a uv cache of
+  their own, which only the rebuild's `uv cache clean` needed.
 - **The runtime is python-build-standalone 20261110's: the same CPython 3.12.16, 3.13.18, 3.14.10
   and 3.15.2**, on x86-64 and aarch64; the x86-64 archives are still LLVM 23.1.3 bitcode (their
   PYTHON.json; the aarch64 ones were not read). It brings zlib 1.4 (was 1.3.2),

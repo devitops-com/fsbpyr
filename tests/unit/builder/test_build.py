@@ -1,6 +1,5 @@
 """Smoke test and entry-point checks of the build orchestrator."""
 
-import os
 import re
 import sys
 import tempfile
@@ -16,12 +15,10 @@ from fsbpyr.build import (
     baseline_record,
     best_compression_unused,
     build,
-    built_here_above,
     check_strict,
     glibc_report,
     helper_interpreter_hints,
     lock_warnings,
-    rebuild_on_baseline,
     smoke_run,
     smoke_test,
 )
@@ -33,8 +30,6 @@ from fsbpyr.manifest import SCHEMA
 from fsbpyr.payload.format import FileKind, ModuleKind
 from fsbpyr.payload.spec import Blob, Dist, File, Module
 from fsbpyr.project import LockSource, Project
-from fsbpyr.runtime import pins
-from fsbpyr.runtime.sysroot import build_flags
 from fsbpyr.staging import StagingError, StagingPlan
 
 from ...support.elf import make_elf
@@ -348,111 +343,6 @@ def _installed(site: Path, name: str, tag: str, files: dict[str, bytes]) -> None
         (site / rel).write_bytes(data)
     lines = [f"{rel},," for rel in files] + [f"{info.name}/{f},," for f in ("METADATA", "WHEEL")]
     (info / "RECORD").write_text("\n".join([*lines, f"{info.name}/RECORD,,"]) + "\n")
-
-
-def test_dependencies_built_here_that_need_more_than_the_baseline_are_found(tmp_path: Path) -> None:
-    new = make_elf(versions=(("libc.so.6", ("GLIBC_2.2.5", "GLIBC_2.34")),))
-    old = make_elf(versions=(("libc.so.6", ("GLIBC_2.17",)),))
-    _installed(tmp_path, "native_src", "cp314-cp314-linux_x86_64", {"native_src.so": new})
-    _installed(tmp_path, "native_wheel", "cp314-cp314-manylinux_2_34_x86_64",
-               {"native_wheel.so": new})  # fmt: skip
-    _installed(tmp_path, "old_src", "cp314-cp314-linux_x86_64", {"old_src.so": old})
-    _installed(tmp_path, "pure_src", "py3-none-any", {"pure_src.py": b"x = 1\n"})
-
-    found = built_here_above(SiteIndex.scan(tmp_path).dists.values(), (2, 28))
-
-    assert found == ["native-src"]  # a wheel from the index got its glibc from its tag
-
-
-BASELINE = pins.sysroot_for("x86_64-unknown-linux-gnu")
-
-
-def _rebuild(tmp_path: Path, *, offline: bool = False) -> list[str]:
-    plan = StagingPlan(site=tmp_path, build=[], install=[], wheel_dir=tmp_path)
-    wheel = tmp_path / "app-1.0-py3-none-any.whl"
-    return rebuild_on_baseline(plan, tmp_path, wheel, ["cxx-ext"], BASELINE, offline=offline)
-
-
-def test_a_failed_rebuild_keeps_the_hosts_build_with_a_warning(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def failed(*_: object, **__: object) -> None:
-        raise StagingError("uv pip install ... failed:\n  error: command 'g++' failed\n\n")
-
-    monkeypatch.setenv("FSBPYR_CACHE_DIR", str(tmp_path / "cache"))
-    monkeypatch.setattr("fsbpyr.build.fetch_sysroot", lambda pin, cache: tmp_path)
-    monkeypatch.setattr("fsbpyr.build.rebuild", failed)
-
-    assert _rebuild(tmp_path) == [
-        "cxx-ext: building from source against the glibc 2.36 sysroot failed, the build host's "
-        "builds are packaged: error: command 'g++' failed"
-    ]
-
-
-def test_the_sysroot_goes_into_a_cache_root_of_the_users_own_and_0700(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """D20: a build that only rebuilds native wheels against the sysroot makes its cache root
-    private too, as the other build paths do."""
-    root = tmp_path / "cache"
-    root.mkdir()
-    root.chmod(0o775)
-    monkeypatch.setenv("FSBPYR_CACHE_DIR", str(root))
-    caches: list[Path] = []
-
-    def fetched(pin: pins.SysrootPin, cache: Path) -> Path:
-        caches.append(cache)
-        return tmp_path / "sysroot"
-
-    monkeypatch.setattr("fsbpyr.build.fetch_sysroot", fetched)
-    monkeypatch.setattr("fsbpyr.build.rebuild", lambda *_, **__: None)
-
-    assert _rebuild(tmp_path) == []
-    assert caches == [root]
-    assert root.stat().st_mode & 0o777 == 0o700
-
-
-@pytest.mark.parametrize(("names", "rebuilt"), [(["cext", "posix-ipc"], True),
-                                                (["posix-ipc"], False)])  # fmt: skip
-def test_the_projects_own_extension_is_rebuilt_with_the_sysroot_flags(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, names: list[str], rebuilt: bool
-) -> None:
-    """The project's wheel is built on the build host too: when it needs more than the baseline,
-    it is built again with the sysroot's flags, and that wheel is installed."""
-    first = tmp_path / "wheel" / "cext-1.0-cp314-cp314-linux_x86_64.whl"
-    again = tmp_path / "wheel-again" / first.name
-    built: list[tuple[Path, dict[str, str]]] = []
-    installed: list[tuple[Path, list[str], dict[str, str]]] = []
-
-    def rebuild_wheel(plan: StagingPlan, project_dir: Path, env: dict[str, str],
-                      **_: object) -> Path:  # fmt: skip
-        built.append((project_dir, env))
-        return again
-
-    def rebuild(plan: StagingPlan, project_dir: Path, wheel: Path, names: list[str],
-                env: dict[str, str], **_: object) -> None:  # fmt: skip
-        installed.append((wheel, names, env))
-
-    monkeypatch.setenv("FSBPYR_CACHE_DIR", str(tmp_path / "cache"))
-    monkeypatch.setattr("fsbpyr.build.fetch_sysroot", lambda pin, cache: tmp_path / "sysroot")
-    monkeypatch.setattr("fsbpyr.build.rebuild_wheel", rebuild_wheel)
-    monkeypatch.setattr("fsbpyr.build.rebuild", rebuild)
-    plan = StagingPlan(site=tmp_path, build=[], install=[], wheel_dir=first.parent)
-
-    assert rebuild_on_baseline(plan, tmp_path, first, names, BASELINE, offline=False) == []
-
-    flags = build_flags(tmp_path / "sysroot", os.environ)
-    assert built == ([(tmp_path, flags)] if rebuilt else [])
-    assert installed == [(again if rebuilt else first, names, flags)]
-
-
-def test_an_offline_build_rebuilds_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("fsbpyr.build.fetch_sysroot", lambda pin, cache: pytest.fail("fetch"))
-    monkeypatch.setattr("fsbpyr.build.rebuild", lambda *_: pytest.fail("rebuild"))
-
-    assert _rebuild(tmp_path, offline=True) == [
-        "cxx-ext: not rebuilt against the glibc 2.36 sysroot: the build is offline"
-    ]
 
 
 def _file(kind: FileKind) -> File:

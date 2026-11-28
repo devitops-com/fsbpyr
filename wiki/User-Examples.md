@@ -1,6 +1,6 @@
 # Worked examples
 
-fsbpyr is tested on a corpus of 65 small applications in
+fsbpyr is tested on a corpus of 66 small applications in
 [`tests/corpus`](../tests/corpus). Each one uses
 real libraries the way real code does. The corpus test builds each app, runs its commands both
 in a virtual environment and as the built executable, and requires the same exit code, output
@@ -272,7 +272,7 @@ settings each app needs, and the risk it covers, are on
 | Numerical and data tools: optimisation, statistics, dataframes, scientific file formats, geodata | `scipy`, `sympy`, `networkx`, `cvxpy`, `pulp`, `ortools`, `pyomo`, `casadi`, `statsmodels`, `hdf5`, `xarray`, `geo`, `dataframes`, `pandas-csv` | 7 of 14 |
 | Physics and chemistry simulations | `astropy`, `pint`, `fitting`, `qutip`, `hep`, `materials`, `pyscf`, `qiskit`, `openmm` | 3 of 9 |
 | Web services, workers and network clients | `fastapi`, `django`, `flask-jinja`, `aiohttp`, `gunicorn`, `grpc`, `celery`, `datastores`, `alembic`, `psycopg`, `messaging`, `auth`, `cloud`, `observability`, `gevent`, `twisted`, `validation` | 12 of 17 |
-| Developer tools and libraries with native parts | `black`, `gnureadline`, `lxml`, `pillow`, `pytest-plugin`, `setuptools-vendor` | 5 of 6 |
+| Developer tools and libraries with native parts | `black`, `gnureadline`, `lxml`, `pillow`, `pytest-plugin`, `regex`, `setuptools-vendor` | 6 of 7 |
 
 On Python 3.15 (and, for `tensorflow`, on 3.14), apps whose lock needs a package without a
 usable wheel for that Python are not run ([Building: Python 3.15](User-Building.md#which-python)).

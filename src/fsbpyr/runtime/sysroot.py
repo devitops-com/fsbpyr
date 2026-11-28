@@ -13,10 +13,8 @@ import posixpath
 import shutil
 import tarfile
 import tempfile
-from collections.abc import Mapping
 from pathlib import Path
 
-from .. import targets
 from . import ar, rpm
 from .hold import hold
 from .pbs import PbsError, download
@@ -110,32 +108,3 @@ def fetch_sysroot(pin: SysrootPin, cache: Path) -> Path:
         shutil.rmtree(staging, ignore_errors=True)
     hold(dest)
     return dest
-
-
-def build_flags(root: Path, env: Mapping[str, str], layout: str = "multiarch") -> dict[str, str]:
-    """CFLAGS and LDFLAGS that point the build host's C compiler (gcc or clang) at the sysroot
-    ``root`` of the pin's ``layout``, for extensions built from source; ``env``'s own flags
-    follow. Not CC itself: build probes run it as a bare command (posix_ipc's prober). Not C++:
-    the sysroot has no libstdc++, so a C++ extension fails, and the caller keeps the host's
-    build."""
-    target = targets.host_target()
-    cflags, ldflags = [f"--sysroot={root}"], [f"--sysroot={root}"]
-    if layout == "redhat":  # Red Hat's: the headers are where --sysroot looks, the gcc directory
-        lib = root / "usr" / "lib64"  # is <triple>-redhat-linux/<version>
-        gcc = sorted((root / "usr" / "lib" / "gcc").glob("*/*"))[-1:]
-        # no -mno-outline-atomics for aarch64: Rocky's libgcc.a (gcc 8.5) has the __aarch64_*
-        # helpers, and gcc older than 10 rejects the flag
-        libs = [lib]
-    else:
-        if target.multiarch is None:
-            raise SysrootError("this host has no sysroot")
-        multiarch = target.multiarch  # Debian's layout of the pinned packages
-        lib = root / "usr" / "lib" / multiarch
-        gcc = sorted((root / "usr" / "lib" / "gcc" / multiarch).glob("*"))[-1:]
-        cflags += ["-isystem", f"{root / 'usr' / 'include' / multiarch}"]
-        libs = [lib, root / "lib" / multiarch]
-    ldflags += [f"-B{lib}", *(f"-B{d}" for d in gcc), *(f"-L{d}" for d in libs)]
-    return {
-        "CFLAGS": " ".join([*cflags, env.get("CFLAGS", "")]).strip(),
-        "LDFLAGS": " ".join([*ldflags, env.get("LDFLAGS", "")]).strip(),
-    }

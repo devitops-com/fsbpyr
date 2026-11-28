@@ -1,4 +1,4 @@
-"""Doubles its argument, parsed and doubled in a thread by the extension."""
+"""Doubles its argument, parsed and doubled by the extension."""
 
 import ctypes
 import importlib.machinery

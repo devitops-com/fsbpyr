@@ -262,7 +262,7 @@ stdout and stderr; one output must contain the app's `expect` string, so that tw
 alike do not pass. `FSBPYR_CORPUS_APPS` runs a
 comma-separated subset.
 
-The corpus has 65 apps, 35 of which need no `[tool.fsbpyr]` setting. An app whose lock installs a
+The corpus has 66 apps, 36 of which need no `[tool.fsbpyr]` setting. An app whose lock installs a
 package without a manylinux_2_34 wheel for a Python, and does not build it from its sdist, is not
 run there ([Wheels, sdists and known failures](Dev-Testing.md#wheels-sdists-and-known-failures)):
 `tensorflow` on 3.14, on both targets. No app is marked as a known failure. In the
@@ -361,6 +361,7 @@ a comment of its `pyproject.toml`.
 | `lxml` | libxml2 and libxslt bundled in the wheel | none |
 | `pillow` | Pillow's codecs and embedded font | none |
 | `pytest-plugin` | a pluggy plugin found through an entry point | none |
+| `regex` | a C extension compiled on the build machine from its sdist (`[tool.uv] no-binary-package`), which no one has tested: regex's own tests from that sdist, in the venv and the executable; the build must record it as `built-from-sdist` | none |
 | `setuptools-vendor` | the libraries setuptools vendors | none |
 
 [`tests/fixtures/projects/plugins`](../tests/fixtures/projects/plugins) is a host and two plugin
@@ -376,7 +377,7 @@ in `_fsbpyr_boot.py`).
 | Exit 70 with `fsbpyr: cannot start <executable>: refusing cache directory <path>: owned by another user` (or `other users may write to it`), in a CI container or under `FSBPYR_SELFTEST=natives` | A directory on the way from `/` to the cache belongs to another user or is writable by others (`fsb_way_check` in [`launcher/way.c`](../src/fsbpyr/launcher/way.c), messages from `synced` in [`launcher/module.c`](../src/fsbpyr/launcher/module.c)), met at the first extraction ([Native code and the cache](Dev-Boot-Modules.md#native-code-and-the-cache)); usually a mounted home directory, as GitHub's `/github/home` in a job container | Set `FSBPYR_CACHE_DIR` or `XDG_CACHE_HOME` to a directory in the user's own tree |
 | `_fsbpyr.CacheError: ...; the native cache <path> is on a noexec mount, ...` | The cache is on a `noexec` mount (`ST_NOEXEC`, checked by `PayloadExtensionLoader.create_module` when an import fails) | Point `FSBPYR_CACHE_DIR` at a file system that allows execution |
 | ``ImportError: ... version `GLIBC_2.xx' not found``, followed by `; the build requires glibc ..., this system has ...` | A native file needs a newer glibc, libstdc++ or libgcc_s than the target has; `_system_library_hint` appends the build's `glibc` and the system's `CS_GNU_LIBC_VERSION` | Build on the baseline (manylinux_2_34 wheels, or `fsbpyr build` against the Debian 12 sysroot), or run on a newer system |
-| A C++ or Fortran dependency built from its sdist gets a warning about the glibc it needs | A dependency built here that needs more than the baseline is built again against the baseline's sysroot (`built_here_above`, `rebuild_on_baseline`, `build_flags` in `runtime/sysroot.py`), C only: the sysroot has no libstdc++ | Build it as a `manylinux_2_34` wheel (for example with cibuildwheel) and point uv at it |
+| The build warns: `<file> needs glibc 2.xx, more than the 2.34 baseline; on older systems it fails when imported`, and the app's `glibc` is 2.xx | A dependency built here from its sdist, or the project's own extension, needs more than the baseline; code compiled on the build host is packed as it was compiled (`glibc_report` in [`build.py`](../src/fsbpyr/build.py) warns, as for any native file): it runs on that host, and its portability is the user's | For older systems, build the dependency as a `manylinux_2_34` wheel (for example with cibuildwheel) and point uv at it, or compile it on a system whose glibc is not newer than the baseline |
 | A default build does not start on RHEL 8, Rocky Linux 8 or AlmaLinux 8 | Its launcher needs glibc 2.34; EL8 has 2.28 | Build with `--glibc 2.28` |
 | `--glibc 2.28` fails with `release el8-vX.Y.Z (the glibc 2.28 stubs of vX.Y.Z) does not exist or has none for this Python: ...` | The companion release of this fsbpyr's tag is missing or has no stub for this Python and target (`_no_stubs` in [`runtime/stubs.py`](../src/fsbpyr/runtime/stubs.py)) | Place the stub, `fsbpyr-stub-<python>-<target>-glibc2.28` (or `.xz`), beside the fsbpyr executable, or use a release that has the stubs |
 | `--glibc 2.28` fails with `release el8-vX.Y.Z's <asset> could not be fetched: ...`, or `... does not match the SHA-256 the release publishes (...); nothing was kept` | The download failed, or the unpacked stub is not the one `SHA256SUMS-glibc2.28` lists | Place the stub beside the fsbpyr executable; after a mismatch, try again |

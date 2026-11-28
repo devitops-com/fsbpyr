@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 from collections.abc import Iterator
+from importlib.machinery import EXTENSION_SUFFIXES
 from pathlib import Path
 
 import pytest
@@ -240,30 +241,54 @@ def test_an_el8_app_runs_on_this_host(built: dict[str, Path], tmp_path: Path, na
     assert result.returncode == (5 if name == "hello" else 0), result.stderr
 
 
-def test_the_projects_own_extension_is_rebuilt_against_the_el8_sysroot(
-    tmp_path: Path, el8_runtime: registry.Runtime, monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str]
+def test_the_projects_own_extension_compiled_on_this_host_is_packed_and_runs_for_glibc_2_28(
+    tmp_path: Path, el8_runtime: registry.Runtime, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """cext's extension binds __isoc23_strtol (GLIBC_2.38) when the host builds it; with
-    --glibc 2.28 it is built again against Rocky Linux 8.10's glibc, and needs no more than 2.28.
-    The build gets a uv cache of its own, as test_build's version of this test does."""
+    """cext's extension needs only errno of glibc (parse.h names Python's PyOS_strtol): compiled
+    on this host, it needs no glibc newer than the 2.28 of --glibc 2.28."""
     requires.tool("cc")
     project = tmp_path / "cext"
     shutil.copytree(FIXTURES / "cext", project)
-    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / "uv-cache"))
     executable = tmp_path / "bin" / "cext"
 
-    assert main(["build", str(project), "-o", str(executable), "--glibc", BASELINE]) == 0
+    _build(project, executable, "--glibc", BASELINE)
 
-    out, err = capsys.readouterr()
-    assert "rebuilding cext against the glibc 2.28 sysroot" in out
-    assert "glibc" not in err
-    assert _info(executable)["glibc"] == "2.28"
-    cache = {"FSBPYR_CACHE_DIR": str(tmp_path / "cache")}
-    result = contain.run([executable, "21"], env={**os.environ, **cache}, timeout=120)
+    assert "glibc" not in capsys.readouterr().err
+    assert main(["inspect", "--json", str(executable)]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert {"name": "cext", "version": "1.0.0", "source": "local"} in report["build_info"]["dists"]
+    extension = "cext/_native" + EXTENSION_SUFFIXES[0]
+    assert report["extension_modules"] == [extension]
+    assert extension in report["system_libraries"]["libc.so.6"]["needed_by"]  # errno
+    assert report["glibc"] == BASELINE
+    result = _run(executable, tmp_path / "cache", "21")
     assert result.stdout == "cext 42\n", result.stderr
-    result = contain.run([executable, "--ctypes"], env={**os.environ, **cache}, timeout=120)
-    assert result.stdout == "ctypes True\n"
+    assert _run(executable, tmp_path / "cache", "--ctypes").stdout == "ctypes True\n"
+
+
+def test_the_projects_own_extension_that_needs_more_than_glibc_2_28_is_packed_with_a_warning(
+    tmp_path: Path, el8_runtime: registry.Runtime, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """cext's extension with glibc's strtol in parse.h binds __isoc23_strtol (GLIBC_2.38) when
+    the host builds it, above the 2.28 baseline of --glibc 2.28. It is packed as compiled, with a
+    warning, and the app needs glibc 2.38: it runs on this host."""
+    requires.tool("cc")
+    project = tmp_path / "cext"
+    shutil.copytree(FIXTURES / "cext", project)
+    (project / "src" / "cext" / "parse.h").write_text("#define PARSE strtol\n")
+    executable = tmp_path / "bin" / "cext"
+
+    _build(project, executable, "--glibc", BASELINE)
+
+    err = capsys.readouterr().err
+    assert (f"fsbpyr: warning: cext/_native{EXTENSION_SUFFIXES[0]} needs glibc 2.38, more than the "
+            "2.28 baseline; on older systems it fails when imported\n") in err, (
+        f"this test needs a host with glibc 2.38 or newer:\n{err}")  # fmt: skip
+    assert main(["inspect", "--json", str(executable)]) == 0
+    assert json.loads(capsys.readouterr().out)["glibc"] == "2.38"
+    result = _run(executable, tmp_path / "cache", "21")
+    assert result.stdout == "cext 42\n", result.stderr
+    assert _run(executable, tmp_path / "cache", "--ctypes").stdout == "ctypes True\n"
 
 
 # --- a release fsbpyr -------------------------------------------------------------------------

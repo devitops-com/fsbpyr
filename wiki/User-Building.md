@@ -475,11 +475,26 @@ stay silent. `--strict` counts it. The bytecode is the same either way.
 ## Native code and glibc
 
 uv picks wheels for glibc 2.34 (`manylinux_2_34`). A dependency without one is built from its
-source distribution with the build machine's C compiler. When that result needs a newer glibc
-than 2.34, fsbpyr builds it again against the Debian 12 sysroot (glibc 2.36) it links the
-launcher with, and warns about what still needs more than 2.34. A C++ extension cannot be
-rebuilt that way (the sysroot has no libstdc++), and neither can anything in an offline build:
-then the build machine's result is packaged and the build warns which glibc it needs.
+source distribution with the build machine's C compiler, and so are the project's own extension
+modules; fsbpyr packs the result as it was compiled. When that needs a newer glibc than 2.34, the
+build warns, naming the file and the glibc it needs, and the app then needs that glibc, as the
+build's summary and `fsbpyr inspect` say. A project whose extension calls glibc's `strtol`, built
+on Debian 13 (glibc 2.41):
+
+```console
+$ fsbpyr build --python 3.14
+...
+fsbpyr: warning: cext/_native.cpython-314-x86_64-linux-gnu.so needs glibc 2.38, more than the 2.34 baseline; on older systems it fails when imported
+fsbpyr: built .../cext/dist/cext (27.9 MB, entry cext.cli:main, glibc >= 2.38)
+fsbpyr: target needs: glibc >= 2.38
+```
+
+Code compiled on the build machine, your own C extension included, is yours to make portable.
+fsbpyr makes sure the app runs on the machine it was built on; whether it also runs on a system
+with an older glibc is not something fsbpyr takes care of. If it has to, use a wheel of that code
+made for the baseline (for example with cibuildwheel) instead of compiling it on the build
+machine, or take care of its compatibility yourself, for instance by compiling it on a system
+whose glibc is not newer than the baseline.
 
 A build also warns when a native file needs a `GLIBCXX`, `CXXABI`, `GCC` or `ZLIB` version newer
 than `manylinux_2_34` systems provide, since it would fail to import on RHEL 9 or Ubuntu 22.04.
@@ -502,9 +517,8 @@ block). For 2.28 the build differs in four places:
   and kernel 4.18 headers instead of Debian 12's sysroot. The standard library and the boot code
   are the same bytes as in a default build.
 - **The wheels.** uv picks wheels for `manylinux_2_28`. A dependency without one is built from
-  its source distribution, and native code that then needs more than glibc 2.28 is built again
-  against the EL8 sysroot, with the limits [above](#native-code-and-glibc): no C++ extension,
-  nothing in an offline build.
+  its source distribution, and native code that then needs more than glibc 2.28 is packed as it
+  was compiled, with a warning, as [above](#native-code-and-glibc): the app then needs that glibc.
 - **The checks.** The warnings about `GLIBCXX`, `CXXABI`, `GCC` and `ZLIB` versions use the limits
   of `manylinux_2_28` (libstdc++ 8), and name RHEL 8.
 - **The record.** The build information records `glibc_baseline = "2.28"`, and `fsbpyr inspect`

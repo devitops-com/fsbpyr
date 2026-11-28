@@ -81,7 +81,9 @@ def settings(app: str) -> dict[str, object]:
 
 def sdists(app: str) -> list[str]:
     """The packages ``app`` builds from their sdists, as its commands.toml's ``sdists`` lists
-    them: pure-Python packages that publish no wheel (antlr4-python3-runtime)."""
+    them: pure-Python packages that publish no wheel (antlr4-python3-runtime), and packages
+    compiled on the build machine on purpose (regex, by ``[tool.uv] no-binary-package``). The
+    corpus test requires the build to record each as built from its sdist."""
     return [str(name) for name in _commands_toml(app).get("sdists", [])]
 
 

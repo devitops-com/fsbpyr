@@ -63,9 +63,9 @@ aarch64 kernels with 16K pages), is in [What the target needs](User-Running.md#w
   and resources the app asks for as file paths are extracted, once, into a cache. Apart from
   the integrity check, which reads the whole file, the work a start does grows with what the
   app imports, not with the size of its dependencies.
-- **Real packages work.** fsbpyr is tested on 65 small applications that use real libraries,
+- **Real packages work.** fsbpyr is tested on 66 small applications that use real libraries,
   from PyTorch and scikit-learn to Django and FastAPI: each one's commands must give the same
-  exit code, output and errors as in a virtual environment. 35 of them need no settings at all.
+  exit code, output and errors as in a virtual environment. 36 of them need no settings at all.
 - **Integrity and reproducibility.** Every executable checks its whole file before it runs. The
   same sources and lock, built by the same fsbpyr and uv versions, give the same bytes, and
   fsbpyr's own releases rebuild themselves byte for byte.
