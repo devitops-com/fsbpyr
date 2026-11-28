@@ -113,13 +113,25 @@ it lacks. Install everything under "What the tests need" below before you run th
 `make test` all of it but the corpus, and `make test-corpus` the corpus. `make check-c` runs
 clang's static analyzer over the launcher's C sources and exits 1 when the analyzer has
 findings, which fails full-suite.yml's run. Every target that
-checks or tests but `make test-vm` takes `PYTHON=3.X` (3.12 to 3.15, on the command line only)
-to run on that Python's variant. The end-to-end tests
+checks or tests but `make test-vm` and `make test-pythons` (every Python) takes `PYTHON=3.X`
+(3.12 to 3.15, on the command line only) to run on that Python's variant, but `make test-corpus`
+the default one only. The end-to-end tests
 use a cached runtime or build one, which needs clang and lld 23 or newer: the `make` targets
 put LLVM's clang and lld 23 that `tools/release/llvm23` pins first on PATH (fetched once, see
 [Building from source](#building-from-source)); run directly, they fail without a clang 23 on
 PATH. `make test-ci` also fails when branch coverage falls below `fail_under` in
 `pyproject.toml`.
+
+`make test-fetch` (`tools/test-fetch.sh`; it needs the network) fills uv's cache with what the
+tests install: the repository's environment and the fixture projects' on 3.12 to 3.15, and the
+corpus apps' on the default Python. uv has no download-only command, so the script installs each
+project once into a temporary directory under `TESTTMP`, which it removes, and writes nothing
+into the projects; it says which project it is at, names those that have no wheel for a Python
+(the tests leave them out) and ends with status 1 on any other failure. No test target runs it,
+and with nothing to download it takes seconds: run it on a new machine, after a uv upgrade (a
+new uv version can use new cache buckets, where the old entries are not found) or after a lock
+file changed, or the tests download while they run, and a corpus test's `uv sync` is stopped
+after 300 seconds (`tests/support/differential.py`).
 
 The tiers, from fastest to most complete:
 
@@ -145,9 +157,10 @@ The tiers, from fastest to most complete:
   workflow run full-suite.yml --ref main`), and whenever else it is wanted. Nothing starts it
   by itself: not a pull request, not a merge into main (which requires no check), not a
   schedule. Every run is the whole suite, once per target (x86-64 on `ubuntu-24.04`, aarch64 on
-  `ubuntu-24.04-arm`) and Python, with every tool and setting the tests need present (nothing
-  skips), and `make release` and the draft job require a green run on main, aarch64 jobs
-  included, for the commit a release is made from, in which every job succeeded
+  `ubuntu-24.04-arm`) and Python (the corpus on the default Python only: owner, 2026-11-28; its
+  wheels for four Pythons were an 18 GiB cache), with every tool and setting the tests need
+  present (nothing skips), and `make release` and the draft job require a green run on main,
+  aarch64 jobs included, for the commit a release is made from, in which every job succeeded
   (`tools/release/green-run.sh`: none skipped, none failed under `continue-on-error`). The
   fuzzer runs for 600 s (`FSBPYR_FUZZ_SECONDS`) when `src/fsbpyr/launcher` or `tests/fuzz`
   changed since the last tag, else for 30 s, and the readers of keys for a quarter of that,
@@ -167,11 +180,23 @@ The tiers, from fastest to most complete:
   it; about 2.5 minutes on 24 cores). A test whose tool or environment is missing fails,
   naming it: root's own directories, a second user, a supplementary group, strace, groff,
   podman and the rest of "What the tests need".
+- `make test-pythons`: `make test` on every supported Python (`PYTHONS`, 3.12 to 3.15),
+  `SESSIONS` at a time (default 2) in this checkout, the default Python's in `.venv` and the
+  others' in `.venv-3.X`. A session that ends starts the next, all run even when one fails, and
+  the target fails when any did. The sessions leave the builds of local projects they cached in
+  uv's cache, which the target removes once the last has ended. Each session's `TEST_MEMORY` is
+  an equal share of 80% of the
+  machine's memory, about 25 GiB with two sessions on 62 GiB: one session takes 17.3 GiB there
+  with file cache, which the limit counts. The terminal gets a line when a session starts,
+  naming its log (`TESTTMP/fsbpyr-test-logs/3.X.log`, kept until the next run), and one when it
+  ends: passed or FAILED, its seconds and pytest's summary line. On 24 cores the four took 904 s
+  one after the other; two side by side took 290 s for the pair, four 482 s with the cores full
+  (owner, 2026-11-28); three at a time are not measured.
 - `make test-corpus`: the corpus (`tests/corpus`: 65 applications, each built and compared with
-  its venv; `PYTHON=3.X` for another Python), in 8 processes. It needs the network (gigabytes
-  of wheels on a first run, kept in uv's cache) and up to a few gigabytes of temporary space
-  per app, and runs every app contained; about 4 minutes per Python on 24 cores once the wheels
-  are cached.
+  its venv), on the default Python only (another `PYTHON=3.X` stops it), in 8 processes. It
+  needs the network (gigabytes of wheels on a first run, kept in uv's cache) and up to a few
+  gigabytes of temporary space per app, and runs every app contained; about 4 minutes on 24
+  cores once the wheels are cached.
 - `make test-container`: everything but `tests/e2e/test_portability.py` and the corpus in the
   Containerfile's `test` stage, a Debian trixie container where `tools/test-setup.sh` has added
   those things and the suite runs as the user `tester`. It needs only podman, make and uv on

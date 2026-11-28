@@ -251,9 +251,9 @@ packages not in them.
 
 ## Tested on real applications
 
-A corpus of small applications is built and run by CI for each Python (3.12 to 3.15) and
-target, and locally by `make test-corpus` (`PYTHON=3.X` for another Python;
-[The corpus](Dev-Testing.md#the-corpus)). Each app is a project in
+A corpus of small applications is built and run by CI for each target on the default Python
+only (owner, 2026-11-28), and locally by `make test-corpus`
+([The corpus](Dev-Testing.md#the-corpus)). Each app is a project in
 [`tests/corpus/<name>`](../tests/corpus) with its own `uv.lock` and `commands.toml`
 ([`tests/corpus/README.md`](../tests/corpus/README.md)).
 [`tests/e2e/test_corpus.py`](../tests/e2e/test_corpus.py) runs each command in the app's venv and
@@ -264,8 +264,8 @@ comma-separated subset.
 
 The corpus has 65 apps, 35 of which need no `[tool.fsbpyr]` setting. An app whose lock installs a
 package without a manylinux_2_34 wheel for a Python, and does not build it from its sdist, is not
-run there ([Wheels, sdists and known failures](Dev-Testing.md#wheels-sdists-and-known-failures)): 23
-apps on 3.15 and `tensorflow` on 3.14, on both targets. No app is marked as a known failure. In the
+run there ([Wheels, sdists and known failures](Dev-Testing.md#wheels-sdists-and-known-failures)):
+`tensorflow` on 3.14, on both targets. No app is marked as a known failure. In the
 EL8 test mode the rule looks for manylinux_2_28 wheels
 ([`tests/support/locks.py`](../tests/support/locks.py)) and every app is built with `--glibc 2.28`;
 the full suite's `el8-corpus` job runs a few apps with native code that way.

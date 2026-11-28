@@ -1308,9 +1308,9 @@ def test_the_full_suite_runs_on_request_once_per_python_version() -> None:
     assert not re.search(r"^\s+(push|pull_request|merge_group|schedule):", workflow, re.MULTILINE)
     # a run that passes ran everything: no job or step depends on what started it
     assert "github.event" not in workflow
-    # the suite, the corpus, the portability matrix and el8-stub; the other EL8 jobs with a
-    # matrix run every target on the default Python only (test_el8_workflow.py)
-    assert len(re.findall(r'python: \["3.12", "3.13", "3.14", "3.15"\]', workflow)) == 4
+    # the suite, the portability matrix and el8-stub; the corpus (below) and the other EL8 jobs
+    # with a matrix run every target on the default Python only (test_el8_workflow.py)
+    assert len(re.findall(r'python: \["3.12", "3.13", "3.14", "3.15"\]', workflow)) == 3
     assert len(re.findall(r'target: \["x86_64-linux-gnu", "aarch64-linux-gnu"\]', workflow)) == 8
     assert "options: --privileged" in workflow and "timeout-minutes: 60" in workflow
     assert "--ignore=tests/e2e/test_portability.py" in workflow
@@ -1322,8 +1322,11 @@ def test_the_full_suite_runs_on_request_once_per_python_version() -> None:
 def test_the_corpus_job_runs_make_test_corpus() -> None:
     workflow = (ROOT / ".github/workflows/full-suite.yml").read_text(encoding="utf-8")
     job = workflow.split("\n  corpus:\n")[1].split("\n  portability:\n")[0]
+    default = "python: ${{ fromJSON(format('[\"{0}\"]', needs.el8-python.outputs.python)) }}"
 
-    assert "make test-corpus $MAKE_ARGS" in job
+    # on the default Python only (owner, 2026-11-28), which el8-python reads from .python-version
+    assert "    needs: el8-python\n" in job and default in job
+    assert 'corpus.xml" make test-corpus\n' in job and "MAKE_ARGS" not in job  # no PYTHON=3.X
     assert "FSBPYR_TESTS_REQUIRE_ALL" not in job
     assert "--junitxml=corpus.xml" in job
     assert "tmpfs" not in job  # big apps: temporary files on disk
@@ -1499,7 +1502,8 @@ def test_the_workflows_build_every_supported_python_and_the_release_publishes_ea
     default = (ROOT / ".python-version").read_text(encoding="utf-8").strip().rpartition(".")[0]
     assert default in supported  # 3.14 stays the default while 3.15 is new (owner, 2026-10-23)
     listed = ", ".join(f'"{version}"' for version in supported)
-    # every matrix's list, each on one line: the corpus job's as much as the suite's
+    # every matrix's list, each on one line: the portability job's as much as the suite's (the
+    # corpus and the EL8 jobs but el8-stub take the default Python from el8-python)
     lists: dict[str, list[str]] = {}
     for path in (ROOT / ".github/workflows").glob("*.yml"):
         workflow = path.read_text(encoding="utf-8")

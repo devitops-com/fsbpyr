@@ -268,10 +268,8 @@ The comparison cannot see:
   standard library's canonical bytecode ([Testing](Dev-Testing.md#determinism-checks)), and an
   independent rebuild from source, check (b) of
   [Verifying a release](../CONTRIBUTING.md#verifying-a-release), compares the whole file.
-- **The place**: one run, host, checkout path, caches, user, umask and CPUs.
-  `test_builds_do_not_depend_on_the_build_environment` builds again from another checkout path
-  with other caches, umask 077 and one CPU core; the independent rebuild runs on another host as
-  another user too.
+- **The place**: one run, host, checkout path, caches, user, umask and CPUs. The independent
+  rebuild runs on another host as another user.
 - **A shared defect**, which passes on unchanged. The smoke test of every build, `inspect
   --verify` of every stage and the test suite check what an executable does.
 

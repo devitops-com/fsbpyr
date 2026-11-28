@@ -272,6 +272,35 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   push run from before; `make release-prep` says to start one after the merge. The fuzzer runs
   600 s when the launcher or the fuzz harness changed since the last tag, else 30 s.
   `CONTRIBUTING.md` asks for `make test-container` before merging.
+- **The corpus runs on the default Python only** (owner, 2026-11-28): `full-suite.yml`'s corpus
+  job runs once per target on the Python of `.python-version`, which `el8-python` reads, no
+  longer on 3.12 to 3.15; its wheels for four Pythons were an 18 GiB cache. `make test-corpus`
+  with another `PYTHON=3.X` stops at once, saying so. The other jobs are unchanged.
+- **`make test-fetch` fills uv's cache with what the tests install** (`tools/test-fetch.sh`): the
+  repository's environment and every fixture project's on 3.12 to 3.15, and every corpus app's on
+  the default Python, each fixture and app as the tests' venvs have it and again for the platform
+  a build stages for (`<machine>-manylinux_2_34`). It installs with `uv sync --locked
+  --no-install-project` into a temporary directory that it removes, and says which project it is
+  at while it runs. A project without a wheel for its Python is left out, as the tests leave it
+  out, and named at the end; any other failure shows uv's message and the script ends with status
+  1.
+- **`make test-pythons` runs `make test` on every supported Python, two at a time** (`SESSIONS`;
+  owner, 2026-11-28; `PYTHONS` lists them): in this checkout, the default Python's in `.venv` and
+  the others' in `.venv-3.X`, each session with an equal share of 80% of the machine's memory as
+  its `TEST_MEMORY`, pytest's cache provider off and its output in
+  `TESTTMP/fsbpyr-test-logs/3.X.log` (`tools/test-session.sh`). A session that ends starts the
+  next, all run when one fails, and a line says when each starts and how it ended. The sessions
+  leave their builds of local projects in uv's cache (`FSBPYR_TEST_PRUNE_LATER`): removed at
+  each session's end, they would include those of the sessions still running. The target
+  removes them once the last session has ended (`tests/support/local_builds.py`, moved out of
+  `tests/conftest.py`, which still removes a plain run's at its end). The four took 904 s one
+  after the other; two side by side took 290 s for the pair.
+- **The tests no longer compare builds made in a changed environment.**
+  `test_builds_do_not_depend_on_the_build_environment` (four cases) built `clicky` again under
+  another active virtual environment, from another path, with umask 077, other cache directories
+  and one CPU core, and compared the bytes; the build environment is the user's to keep (owner,
+  2026-11-28). What stays required and tested is that fsbpyr builds itself to the same bytes:
+  stage 2 equals stage 3 (`test_self_hosting_reaches_a_fixed_point`, `make bootstrap`).
 - **The release is built with uv 0.13.7 (was 0.13.6) on the current Debian trixie image**
   (`debian:trixie@sha256:9c6e3814…`). `tools/release/uv.version` and the Containerfile name uv
   0.13.7 with the SHA-256 of its release tarball for x86-64 and aarch64, as uv publishes them and

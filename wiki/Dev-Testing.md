@@ -141,7 +141,9 @@ command's output with the app's venv ([The corpus](#the-corpus)).
 - At the end, `pytest_sessionfinish` removes from uv's cache the builds of local projects made
   during the run (path and editable sources, wheels installed by URL) and the unpacked wheels
   they link to, since the tests build from new temporary copies every time; what uv downloaded
-  from an index stays.
+  from an index stays. With `FSBPYR_TEST_PRUNE_LATER` set it leaves them: `make test-pythons`
+  removes its sessions' builds once the last has ended
+  ([`local_builds.py`](../tests/support/local_builds.py)).
 
 [`tests/e2e/conftest.py`](../tests/e2e/conftest.py) adds `_private_cache` (session, autouse),
 which points `FSBPYR_CACHE_DIR` at a temporary directory so executables never write the user's
@@ -169,6 +171,7 @@ module's `executable` as `sys.modules["_fsbpyr"]`, `src/fsbpyr/boot` first on `s
 | `FSBPYR_LARGE_SIZE` | `tests/e2e/test_large.py` | Size of the large file; 5 GiB when unset (the docstring names `1099511627776`, 1 TB, for a run on demand). |
 | `FSBPYR_PORTABILITY_APPS` | `tests/e2e/test_portability.py` | The four apps already built (by `tools/portability-apps.sh` in `make test-portability`), used as they are, with no runtime. |
 | `FSBPYR_TEST_GLIBC` | `tests/conftest.py`, `tests/support/baseline.py` | `2.28` selects [the EL8 test mode](#the-el8-test-mode); unset or `2.34` the default; anything else is refused before any test runs. |
+| `FSBPYR_TEST_PRUNE_LATER` | `tests/conftest.py` | Set (to any value), the session leaves its builds of local projects in uv's cache at its end, for its caller to remove ([`local_builds.py`](../tests/support/local_builds.py)): `tools/test-session.sh` sets it for each session of `make test-pythons`, which removes them once the last session has ended. |
 | `CI` | `tests/conftest.py` | Loads the derandomized Hypothesis profile. |
 
 The tests set `FSBPYR_CACHE_DIR` (a private cache for almost every executable they start),
@@ -188,9 +191,24 @@ probe's header comment.
 `TESTTMP` (where each run's temporary directory goes, default `~/tmp`, since `/tmp` is often a
 `nosuid` tmpfs where a set-gid start cannot be tested), `TEST_TASKS` and `TEST_MEMORY` (cgroup
 limits, [Containment](#containment-of-app-runs)), `PYTHON` (another Python's `.venv-3.X`, for
-every test target but `test-vm`), `FSBPYR_LLVM23=0` (leave `PATH` alone instead of putting the
-pinned LLVM 23 first) and `VM_ARGS` (`tools/vm-smoke.py`'s arguments). `PYTEST_ADDOPTS` passes
-pytest options through, such as `-k <app>`.
+every test target but `test-vm`, `test-pythons`, which runs every Python, and `test-corpus`,
+which runs on the default Python only), `SESSIONS` and `PYTHONS` (`make test-pythons`: how many
+sessions run at a time, default 2, each with an equal share of 80% of the machine's memory as
+its `TEST_MEMORY`, and the Pythons, default 3.12 to 3.15),
+`FSBPYR_LLVM23=0` (leave `PATH` alone instead of putting the pinned LLVM 23 first) and `VM_ARGS`
+(`tools/vm-smoke.py`'s arguments). `PYTEST_ADDOPTS` passes pytest options through, such as
+`-k <app>`.
+
+`make test-fetch` ([`tools/test-fetch.sh`](../tools/test-fetch.sh), network) fills uv's cache with
+what the tests install, the repository's environment and the fixture projects' on 3.12 to 3.15
+and the corpus apps' on the default Python: uv has no download-only command, so it installs each
+project once into a temporary directory under `TESTTMP`, which it removes, and writes nothing into
+the projects. It says which project it is at, names those that have no wheel for a Python (the
+tests leave them out) and ends with status 1 on any other failure. No test target runs it: run it
+on a new machine, after a uv upgrade (a new uv version can use new cache buckets, where the old
+entries are not found) or after a lock file changed, or the tests download while they run, and a
+corpus test's `uv sync` is stopped after 300 seconds
+([`differential.py`](../tests/support/differential.py)'s `TIMEOUT`).
 
 ## When the machine lacks something
 
@@ -475,8 +493,9 @@ hold such runs:
 - `make test`, `make test-ci`, `make test-corpus`, `make test-el8-stub`,
   `make test-el8-portability` and `make test-vm` run in a systemd user scope where a user manager
   exists: at most `TEST_TASKS` tasks (default 8,192) and `TEST_MEMORY` bytes (default 70% of the
-  machine's memory), no swap, `OOMPolicy=continue` (only the process that runs out of memory is
-  killed), and what is left is killed when the run ends.
+  machine's memory; in each session of `make test-pythons` its share of 80%), no swap,
+  `OOMPolicy=continue` (only the process that runs out of memory is killed), and what is left is
+  killed when the run ends.
 
 Apps should be tried through the test (`make test-corpus PYTEST_ADDOPTS="-k <app>"`), not by
 hand, which has no such protection.
@@ -503,12 +522,10 @@ pool unless the environment says otherwise, and lose `FSBPYR_TRACE`, `VIRTUAL_EN
 
 Tests that require the same bytes from the same inputs:
 
-- `test_builds_do_not_depend_on_the_build_environment` (`tests/e2e/test_build.py`): `clicky`
-  from each lock source, with an active `VIRTUAL_ENV` and `UV_VENV_SEED=1`, and from another
-  checkout path with umask 077, other cache directories and one CPU core.
-- `test_self_hosting_reaches_a_fixed_point`: fsbpyr built from the venv in the test process
-  (stage 1), stage 1 building stage 2 and stage 2 stage 3, with only uv and git on `PATH` and an
-  empty cache: all three the same bytes ([Self-hosting](Dev-Self-Hosting.md)).
+- `test_self_hosting_reaches_a_fixed_point` (`tests/e2e/test_build.py`): fsbpyr built from the
+  venv in the test process (stage 1), stage 1 building stage 2 and stage 2 stage 3, with only uv
+  and git on `PATH` and an empty cache: all three the same bytes
+  ([Self-hosting](Dev-Self-Hosting.md)).
 - `test_build_interpreter_optimization_does_not_change_the_output`: `PYTHONOPTIMIZE=2` for the
   building interpreter.
 - `test_two_builds_are_the_same_bytes` (`tests/e2e/test_scripts.py`): the `scripts` fixture,
@@ -562,9 +579,10 @@ the probes and the fuzz harness, when `FSBPYR_LLVM_COV_DIR` is set.
 | `make check-c` | clang's static analyzer over the launcher's C sources (`tools/check-c.py`); exits 1 on findings, which fails `full-suite.yml`'s run. |
 | `make test-ci` | The core: `tests/unit`, `tests/integration`, and fifteen end-to-end files: `test_build.py`, `test_runtime_app.py`, `test_imports.py`, `test_stub_hardening.py`, `test_multicall.py`, `test_scripts.py`, `test_loose_directory.py`, `test_single_script.py`, `test_install_links.py`, `test_pid1.py`, `test_unbuffered.py`, `test_file_overlay.py`, `test_pipfile_lock.py`, `test_signing.py` and `test_selfupdate.py`, in `JOBS` pytest-xdist processes (`--dist loadfile`), with `-k "not (sanitized and not release)"` (the release half of the `sanitized` tests) and coverage. |
 | `make test` | Everything but the corpus, in `JOBS` processes (`--dist loadfile`: each file in one process). |
+| `make test-pythons` | `make test` on every Python of `PYTHONS` (3.12 to 3.15), `SESSIONS` at a time (default 2) in this checkout, each run by [`tools/test-session.sh`](../tools/test-session.sh): the default Python's in `.venv`, the others' in `.venv-3.X`, each with an equal share of 80% of the machine's memory as its `TEST_MEMORY` and pytest's cache provider off (the sessions share `.pytest_cache`), its output in `TESTTMP/fsbpyr-test-logs/3.X.log`, kept until the next run. A session that ends starts the next, all run when one fails, and a line says when each starts and how it ended. The sessions leave their builds of local projects in uv's cache (`FSBPYR_TEST_PRUNE_LATER`); once the last has ended, passed or failed, `tests/support/local_builds.py` removes everything cached since the target started (an interrupt removes nothing). |
 | `make test-prereqs` | `python -m tests.support.requires` ([When the machine lacks something](#when-the-machine-lacks-something)). No pytest run. |
 | `make test-container` | Everything but `test_portability.py` and the corpus, with `-m "not podman"`, in the Containerfile's `test` stage (Debian trixie, user `tester`, `--privileged`, Pythons 3.12 to 3.15, a `/var/tmp` tmpfs that allows set-id bits); needs podman. |
-| `make test-corpus` | `tests/e2e/test_corpus.py` in `JOBS` processes (`--dist load`); needs the network for wheels. |
+| `make test-corpus` | `tests/e2e/test_corpus.py` in `JOBS` processes (`--dist load`), on the default Python only (owner, 2026-11-28; another `PYTHON` stops it); needs the network for wheels. |
 | `make test-portability` | Builds the four portability apps with `dist/fsbpyr` (`tools/portability-apps.sh`) and runs `tests/e2e/test_portability.py` on 12 distributions; needs podman, llvm-objdump and a `make build` first. |
 | `make test-el8-stub` | In the [EL8 test mode](#the-el8-test-mode), the twenty end-to-end files that run the stub and `tests/unit/test_test_modes.py` (`--dist loadfile`, `-m "not podman"`); then `tests/e2e/test_el8.py` outside the mode. |
 | `make test-el8-portability` | `test_portability.py` in the EL8 test mode, on the 12 distributions and `rockylinux:8`, `almalinux:8`; needs podman. |
@@ -630,17 +648,17 @@ installed), and 3 when a pinned file can no longer be fetched (the pin needs ren
 ## Test files
 
 The counts are the test items pytest collects (`pytest --collect-only -q -p no:cacheprovider`,
-which runs no test): 4,874 in 153 files, on x86-64 under Python 3.14, with `FSBPYR_TEST_GLIBC`
+which runs no test): 4,870 in 153 files, on x86-64 under Python 3.14, with `FSBPYR_TEST_GLIBC`
 and `FSBPYR_CORPUS_APPS` unset; per-file counts come from the test ids. They include tests that
 fail on a host that lacks what they need. Some depend on the host and the Python
 ([Cases that do not apply](#cases-that-do-not-apply)):
 `test_portability.py` parametrizes over the host architecture's images, 35 on x86-64 and 33 on
 aarch64 (two of its tests run once per image, and `archlinux:latest` has no arm64 image);
-`test_corpus.py` leaves out `tensorflow` on 3.14 (64 of the 65 apps run) and 23 apps on 3.15,
-where three of `test_compat.py`'s checks, `test_natives.py` and `test_portability.py`'s `heavy`
-tests go too. Nothing was deselected in the count above. In the EL8 test mode `sanitized` tests
-run with the release launcher only, those two portability tests also on the two EL8 images, and
-`test_el8_apps_run_on_el8` is not generated.
+`test_corpus.py` leaves out `tensorflow` on 3.14 (64 of the 65 apps run; the corpus runs on the
+default Python only), and on 3.15 three of `test_compat.py`'s checks, `test_natives.py` and
+`test_portability.py`'s `heavy` tests go. Nothing was deselected in the count above. In the EL8
+test mode `sanitized` tests run with the release launcher only, those two portability tests also
+on the two EL8 images, and `test_el8_apps_run_on_el8` is not generated.
 
 | Layer | Files | Tests |
 |---|---|---|
@@ -650,8 +668,8 @@ run with the release launcher only, those two portability tests also on the two 
 | `tests/unit/payload` | 11 | 441 |
 | `tests/unit/runtime` | 9 | 261 |
 | `tests/integration` | 17 | 858 |
-| `tests/e2e` | 45 | 1,183 |
-| All | 153 | 4,874 |
+| `tests/e2e` | 45 | 1,179 |
+| All | 153 | 4,870 |
 
 ### tests/unit (top level): 29 files, 944 tests
 
@@ -802,12 +820,12 @@ Writer and reader on specs from `make_spec`; edge cases from `tests/support/edge
 | [`test_upstream_watch.py`](../tests/integration/test_upstream_watch.py) | 4 | `tools/upstream-watch.sh` against a fake `gh` serving python-build-standalone releases: up to date, a newer release opening or updating an issue, no release with the archive. |
 | [`test_worker_venvs.py`](../tests/integration/test_worker_venvs.py) | 10 | [`worker_venvs.py`](../tests/support/worker_venvs.py) on real pytest runs with three workers: each in an environment of its own, subprocesses included, removed after the run, and a worker in anything else stopping the run. The runs leave out `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX`, so the `.pyc` a first import writes is where the test looks, whatever the suite runs under. |
 
-### tests/e2e: 45 files, 1,183 tests
+### tests/e2e: 45 files, 1,179 tests
 
 | File | Tests | What it tests, and how |
 |---|---|---|
 | [`test_baseline.py`](../tests/e2e/test_baseline.py) | 4 | Each glibc baseline's stub and sysroot: the default stub needs no glibc symbol above 2.34, one linked against Rocky Linux 8.10's sysroot none above 2.28; `launcher/glibc.c` compiles against both header sets; each sysroot's `build_flags` build a C program. |
-| [`test_build.py`](../tests/e2e/test_build.py) | 56 | `fsbpyr build` on the fixtures: `hello` with `inspect --json --verify` and its SBOM, `clicky` from each lock source, the README quickstart, determinism and self-hosting, `cext` rebuilt against the sysroot, workspaces, dependency groups, editable requirements, the smoke test, `--strict`, `pylock.toml` hashes and a Poetry file dependency's, Poetry 1, projects without scripts, legacy `scripts=`, compile warnings, a failed build cleaned up. |
+| [`test_build.py`](../tests/e2e/test_build.py) | 52 | `fsbpyr build` on the fixtures: `hello` with `inspect --json --verify` and its SBOM, `clicky` from each lock source, the README quickstart, determinism and self-hosting, `cext` rebuilt against the sysroot, workspaces, dependency groups, editable requirements, the smoke test, `--strict`, `pylock.toml` hashes and a Poetry file dependency's, Poetry 1, projects without scripts, legacy `scripts=`, compile warnings, a failed build cleaned up. |
 | [`test_cache_root.py`](../tests/e2e/test_cache_root.py) | 30 | The launcher's cache root checks (marked `sanitized`): roots below directories others may write to, symlinks and loops, `..`, relative roots, user namespaces, another user's symlink; a refused cache directory stopping an app at its extension's import with `fsbpyr: cannot start <executable>: refusing cache directory <path>: ...` and exit 70. |
 | [`test_compat.py`](../tests/e2e/test_compat.py) | 44 | The `compat` fixture's matrix against the venv, the `mp` fixture's start methods, helper interpreters (also with `mp` an fs-package) and the instance limit, forged multiprocessing children, scripts through `sys.executable`, `sys.argv[0]`, the restart idiom, the `datafiles` checks, the build information tracing every dist to the lock. |
 | [`test_cores.py`](../tests/e2e/test_cores.py) | 6 | How many threads the launcher's parallel work runs on, through `probes/cores.c` on a pretend kernel: the CPUs the process may use, at most 8, also past the 1024 CPUs a `cpu_set_t` holds. |
@@ -867,6 +885,7 @@ Writer and reader on specs from `make_spec`; edge cases from `tests/support/edge
 | [`edges.py`](../tests/support/edges.py) | The edge-case table: `edge_app` (every record kind and codec), `layout` (where each part of an intact executable is), `CASES` (one field corrupted each, the digest restamped so every check behind the integrity check is reached, with what the reader and the launcher do), `PATH_CASES`, `apply`, `refused`. |
 | [`elf.py`](../tests/support/elf.py) | `make_elf`: minimal ELF64 shared objects with chosen `DT_NEEDED`, RPATH, RUNPATH, SONAME, version needs, machine and type. |
 | [`images.py`](../tests/support/images.py) | The portability matrix's twelve images (glibc 2.34 to 2.44), `EL8_IMAGES` (`rockylinux:8` and `almalinux:8`, glibc 2.28, both with an arm64 variant), those without an arm64 variant, and `images_for(machine, glibc)`, which adds the EL8 images for glibc 2.28. |
+| [`local_builds.py`](../tests/support/local_builds.py) | `prune(since)`: removes from uv's cache the builds of local projects cached since then and the unpacked wheels they link to, and returns the problem, if any (`tests/conftest.py` at a session's end); as a module, `make test-pythons`'s removal after its last session (`PRUNE_LATER`, `FSBPYR_TEST_PRUNE_LATER`). |
 | [`localwheel.py`](../tests/support/localwheel.py) | `write()`: a minimal wheel of one module, the same bytes every time, and its SHA-256, for a lock that names a local file. |
 | [`locks.py`](../tests/support/locks.py) | What a `uv.lock` installs on Linux for one Python and machine (markers and extras evaluated), and which of those packages lack a wheel usable at `baseline.py`'s baseline: manylinux_2_34, or manylinux_2_28 in the EL8 test mode. |
 | [`markers.py`](../tests/support/markers.py) | `UNEVALUABLE`: markers that `packaging` parses but cannot evaluate, for the builder's tests of each place that evaluates one. |

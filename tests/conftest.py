@@ -9,13 +9,12 @@ skip or xfail by whatever means (a plugin, an empty parameter set) fails the run
 
 At the end, the builds of local projects the run made leave uv's cache: the tests build their
 fixture projects (and fsbpyr) from new temporary copies every time, and uv keeps every build.
-What it downloaded from an index stays."""
+What it downloaded from an index stays. A run with FSBPYR_TEST_PRUNE_LATER set leaves them to
+its caller (tests/support/local_builds.py)."""
 
 import functools
 import inspect
 import os
-import shutil
-import subprocess
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -25,7 +24,7 @@ from hypothesis import settings
 
 from fsbpyr.project import Project
 from fsbpyr.runtime import pins
-from tests.support import requires, wheels
+from tests.support import local_builds, requires, wheels
 
 pytest_plugins = ("tests.support.worker_venvs",)
 # The glibc baseline the tests build for: the EL8 test mode when FSBPYR_TEST_GLIBC=2.28 (read
@@ -185,41 +184,11 @@ def pytest_runtest_logreport(report: pytest.TestReport) -> None:
     _skips.append((report.nodeid, reason))
 
 
-def _prune_local_builds() -> str | None:
-    """Removes the builds of local projects uv cached since the run started (its path and
-    editable sources, and wheels installed by URL: the tests' are files of theirs), with the
-    unpacked wheels they link to. Not `uv cache prune`: that waits for the cache lock, which
-    the `uv run` around the tests holds. The problem, if any."""
-    uv = shutil.which("uv")
-    if uv is None:
-        return None
-    found = subprocess.run([uv, "cache", "dir"], capture_output=True, text=True, check=False)
-    if found.returncode != 0:
-        return found.stderr.strip()
-    cache = Path(found.stdout.strip())
-    entries = [*cache.glob("sdists-v*/path/*"), *cache.glob("sdists-v*/editable/*"),
-               *cache.glob("wheels-v*/url/*")]  # fmt: skip
-    try:
-        for entry in entries:
-            if not entry.is_dir() or entry.stat().st_mtime < _STARTED:
-                continue
-            unpacked = {Path(directory, name).resolve()
-                        for directory, names, files in os.walk(entry)  # links not followed
-                        for name in (*names, *files) if Path(directory, name).is_symlink()}
-            for wheel in unpacked:
-                if wheel.parent.name.startswith("archive-v") and wheel.is_dir():
-                    shutil.rmtree(wheel)
-            shutil.rmtree(entry)
-    except OSError as error:
-        return str(error)
-    return None
-
-
 def pytest_sessionfinish(session: pytest.Session) -> None:
     if hasattr(session.config, "workerinput"):  # a pytest-xdist worker: the controller sees all
         return
-    if problem := _prune_local_builds():
-        session.config.get_terminal_writer().line(f"uv's cache keeps this run's builds: {problem}")
+    if not os.environ.get(local_builds.PRUNE_LATER) and (problem := local_builds.prune(_STARTED)):
+        session.config.get_terminal_writer().line(f"{local_builds.PROBLEM}: {problem}")
     if _skips:
         writer = session.config.get_terminal_writer()
         writer.line()  # ends the progress line
