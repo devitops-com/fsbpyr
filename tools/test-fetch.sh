@@ -1,20 +1,65 @@
 #!/usr/bin/env bash
 #
-# test-fetch.sh — fill uv's cache with what the tests install: the repository's environment and
-# the fixtures' on 3.12 to 3.15, the corpus apps' on the default Python only (owner, 2026-11-28).
+# test-fetch.sh — fill uv's cache with everything the tests install, before the tests run.
 #
-#     bash tools/test-fetch.sh
+#     bash tools/test-fetch.sh        (or: make test-fetch)
+#
+# uv has no command that downloads without installing, so each project is installed once into a
+# temporary directory, which is removed at the end. Nothing is written into the projects.
+#   - the repository's own environment and the fixture projects: on 3.12, 3.13, 3.14 and 3.15
+#   - the corpus apps: on the default Python only (owner, 2026-11-28)
+# A project that has no wheel for a Python is left out, as the tests leave it out. Any other
+# failure shows uv's message, and the script ends with status 1.
 set -euo pipefail
+
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-tmp="$(mktemp -d)" && trap 'rm -rf "$tmp"' EXIT && declare -A failed=()
-fetch() {  # PYTHON PROJECT [FLAGS...]: into $tmp, removed on exit; a failure is named at the end
-    UV_PROJECT_ENVIRONMENT="$tmp/venv" uv sync --locked --quiet --no-install-project \
-        --python "$1" --project "$2" "${@:3}" || failed["$2 ($1)"]=1
+default_python="$(cut -d. -f1,2 .python-version)"
+build_platform="$(uname -m)-manylinux_2_34"  # what `fsbpyr build` asks uv for (targets.py)
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+left_out=()
+failed=()
+
+# install PYTHON PROJECT [UV FLAGS...]: one `uv sync` into the temporary environment.
+install() {
+    local python="$1" project="$2" output
+    shift 2
+    if output="$(UV_PROJECT_ENVIRONMENT="$tmp/venv" uv sync --locked --quiet \
+            --no-install-project --python "$python" --project "$project" "$@" 2>&1)"; then
+        return
+    fi
+    if [[ "$output" == *"source distribution or wheel for the current platform"* ]]; then
+        left_out+=("$project ($python)")
+    else
+        echo "$output" >&2
+        failed+=("$project ($python)")
+    fi
 }
-apps() {  # PYTHON LOCK...: as make_venv installs them, then for a build's platform (targets.py)
-    for lock in "${@:2}"; do for flags in "" "--python-platform=$(uname -m)-manylinux_2_34"; do
-        fetch "$1" "${lock%/*}" --no-dev --no-default-groups ${flags:+"$flags"}; done; done
+
+# install_project PYTHON PROJECT: as the tests' comparison environments have it
+# (tests/support/differential.py), and again with the wheels a build stages.
+install_project() {
+    install "$1" "$2" --no-dev --no-default-groups
+    install "$1" "$2" --no-dev --no-default-groups --python-platform "$build_platform"
 }
-for py in 3.12 3.13 3.14 3.15; do fetch "$py" .; apps "$py" tests/fixtures/projects/*/uv.lock; done
-apps "$(cut -d. -f1,2 .python-version)" tests/corpus/*/uv.lock
-[ ${#failed[@]} -eq 0 ] || echo "test-fetch.sh: uv could not install ${!failed[*]}"
+
+for python in 3.12 3.13 3.14 3.15; do
+    install "$python" .
+    for lock in tests/fixtures/projects/*/uv.lock; do
+        install_project "$python" "$(dirname "$lock")"
+    done
+done
+
+for lock in tests/corpus/*/uv.lock; do
+    install_project "$default_python" "$(dirname "$lock")"
+done
+
+if [ ${#left_out[@]} -gt 0 ]; then
+    echo "no wheel for that Python, left out as in the tests:"
+    printf '  %s\n' "${left_out[@]}" | sort -u
+fi
+if [ ${#failed[@]} -gt 0 ]; then
+    echo "test-fetch.sh: uv could not install:" >&2
+    printf '  %s\n' "${failed[@]}" | sort -u >&2
+    exit 1
+fi

@@ -161,7 +161,7 @@ test-prereqs: ## List the tools and environment conditions the full test suite n
 	$(TESTENV) $(UVRUN) python -m tests.support.requires
 
 test-fetch: ## Fill uv's cache with what the tests install (tools/test-fetch.sh; network)
-	bash tools/test-fetch.sh
+	mkdir -p "$(TESTTMP)" && TMPDIR="$(TESTTMP)" bash tools/test-fetch.sh
 
 # Everything but the portability tests (`podman run` inside podman) and the corpus, in the
 # Containerfile's `test` stage: Debian trixie as `tester`, with the packages and users
