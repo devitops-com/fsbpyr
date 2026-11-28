@@ -108,8 +108,10 @@ uninstall: ## Remove what `make install` installed
 
 # The tests' temporary files (gigabytes of builds) go under TESTTMP, on a regular file system:
 # /tmp is often a tmpfs mounted nosuid, where a set-gid start cannot be tested. Each run gets a
-# directory of its own there, removed when the run ends (uv and pytest leave files in TMPDIR);
-# after Ctrl-C, the tests' subprocesses may still be writing there, hence the second try.
+# directory of its own there, removed when the run ends (uv and pytest leave files in TMPDIR):
+# by its name, from within TESTTMP, and only if the cd into TESTTMP succeeded, since rm -rf never
+# gets an absolute path (owner, 2026-11-28). After Ctrl-C, the tests' subprocesses may still be
+# writing there, hence the second try.
 # The runtime's pinned downloads are kept in TESTTMP between runs (tests/support/downloads.py),
 # unless FSBPYR_TEST_DOWNLOADS names another place.
 # A runaway in the tests (an app restarting itself through sys.executable, 2026-10-24) is held
@@ -122,12 +124,12 @@ uninstall: ## Remove what `make install` installed
 TESTTMP ?= $(HOME)/tmp
 TEST_TASKS ?= 8192
 TEST_MEMORY ?= $(shell awk '/^MemTotal:/ { printf "%d", $$2 * 1024 * 0.7 }' /proc/meminfo)
-SCRATCHENV := mkdir -p "$(TESTTMP)" && tmp=$$(mktemp -d "$(TESTTMP)/fsbpyr-test.XXXXXX") \
+SCRATCHENV := mkdir -p "$(TESTTMP)" && tmp=$$(mktemp -d "$(TESTTMP)/fsbpyr-test.XXXXXX") && tmpname=$$(basename "$$tmp") \
 	&& unit="fsbpyr-test-$$$$" contain= && if systemd-run --user --scope --quiet true 2>/dev/null; then \
 		contain="systemd-run --user --scope --quiet --collect --unit=$$unit -p TasksMax=$(TEST_TASKS) \
 			-p MemoryMax=$(TEST_MEMORY) -p MemorySwapMax=0 -p OOMPolicy=continue --"; fi \
-	&& trap 'systemctl --user kill --signal=SIGKILL "$$unit.scope" 2>/dev/null; \
-		rm -rf "$${tmp:?}" 2>/dev/null || { sleep 2; rm -rf "$${tmp:?}"; }' EXIT && TMPDIR="$$tmp" \
+	&& trap 'systemctl --user kill --signal=SIGKILL "$$unit.scope" 2>/dev/null; (cd "$(TESTTMP)" || exit; \
+		rm -rf "$${tmpname:?}" 2>/dev/null || { sleep 2; rm -rf "$${tmpname:?}"; })' EXIT && TMPDIR="$$tmp" \
 	FSBPYR_TEST_DOWNLOADS="$${FSBPYR_TEST_DOWNLOADS:-$(TESTTMP)/fsbpyr-test-downloads}"
 TESTENV := $(WITH_LLVM23) $(SCRATCHENV)
 CONTAINED := $$contain

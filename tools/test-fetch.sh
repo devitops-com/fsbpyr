@@ -21,10 +21,20 @@ fixtures=(tests/fixtures/projects/*/uv.lock)
 corpus=(tests/corpus/*/uv.lock)
 total=$(( ${#pythons[@]} * (1 + ${#fixtures[@]}) + ${#corpus[@]} ))
 step=0
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
 left_out=()
 failed=()
+
+# The temporary directory is made in TMPDIR (or /tmp) and removed when the script ends. The
+# removal changes into TMPDIR and removes the directory there by its name, so that rm -rf never
+# gets an absolute path; if it cannot change into TMPDIR, it removes nothing.
+tmp_parent="${TMPDIR:-/tmp}"
+tmp="$(mktemp -d -p "$tmp_parent")"
+tmp_name="$(basename "$tmp")"
+remove_tmp() {
+    cd "$tmp_parent" || return
+    rm -rf "${tmp_name:?}"
+}
+trap remove_tmp EXIT
 
 # progress PYTHON PROJECT: where the script is.
 progress() {
