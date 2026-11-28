@@ -30,6 +30,14 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   release's: the start of two apps and their peak RSS, the integrity check, a build and `inspect
   --verify`, interleaved round by round, as a table for `docs/performance.md`, which every release
   now records (owner, 2026-11-08). It gates nothing. The first table, 0.31.0 against 0.30.0, is in.
+- **The corpus app `regex` runs a C extension compiled on the build machine against its own
+  tests.** The compiled code of every other corpus app comes from wheels that their maintainers
+  built and test; regex's `_regex.c` is compiled here from its sdist (`[tool.uv]
+  no-binary-package`, which the test's venv and the build both follow), a wheel nobody has
+  tested, and the app runs the tests that come in that sdist (`regex/tests/test_regex.py`, 105
+  of them) in the venv and in the executable. The corpus test now also fails unless the build
+  records each package of an app's `sdists` as `built-from-sdist`, so a wheel from the index
+  packed in its place does not pass.
 
 ### Fixed
 - **`fsbpyr build` no longer warns that uv is not the one that built fsbpyr.** Every build with

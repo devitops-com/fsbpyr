@@ -379,7 +379,7 @@ build and a default one. In the mode:
 
 ## The corpus
 
-[`tests/corpus`](../tests/corpus) holds 65 applications, each a small project that
+[`tests/corpus`](../tests/corpus) holds 66 applications, each a small project that
 uses real libraries the way real code does, one per risk class;
 [Dev-Compatibility](Dev-Compatibility.md) lists them.
 
@@ -426,7 +426,7 @@ what failed without it if fsbpyr needs one; record a known failure if no setting
 | `[[command]]` `env` | `commands()` | Optional variables added to both runs. |
 | `[[command]]` `stdin` | `commands()` | Optional text both runs read on stdin; else no input. |
 | `known-failure` | `known_failure()` | One line saying what fails, which the test then expects; `{reason = "...", pythons = ["3.14", ...]}` limits it to those Pythons. |
-| `sdists` | `sdists()` | Pure-Python packages published only as sdists, which the app builds (the hydra app lists `antlr4-python3-runtime`). |
+| `sdists` | `sdists()` | Packages the app builds from their sdists: pure-Python ones published only as sdists (the hydra app lists `antlr4-python3-runtime`), and ones compiled on the build machine on purpose (`[tool.uv] no-binary-package`: the regex app lists `regex`). |
 
 `settings()` reads the app's `[tool.fsbpyr]`. `test_every_corpus_app_says_what_its_output_contains`
 requires a non-empty `expect` in every app (and at least 8 apps),
@@ -445,7 +445,9 @@ whose lock installs nothing but its `sdists` without a usable wheel for this Pyt
    `FSBPYR_CACHE_DIR` for the build, so what the smoke test extracts goes with the rest.
 3. Copies the project, makes its venv with `make_venv` (`uv sync --locked --no-dev
    --no-default-groups --no-editable --python X.Y`) and builds it in-process with
-   `fsbpyr build <project> -o <tmp>/bin/corpus-<app>`.
+   `fsbpyr build <project> -o <tmp>/bin/corpus-<app>`, whose `build_info` must record each
+   package of `sdists` as `built-from-sdist` (`manifest.built_here`): a wheel from the index in
+   its place fails the test.
 4. Runs every command through `run_both` ([Differential testing](#differential-testing)), from
    the project directory, with `FSBPYR_CACHE_DIR` below the app's directory, the command's `env`
    and `stdin`, and an empty home per run. A difference where the executable exits 0 is a false
@@ -648,13 +650,13 @@ installed), and 3 when a pinned file can no longer be fetched (the pin needs ren
 ## Test files
 
 The counts are the test items pytest collects (`pytest --collect-only -q -p no:cacheprovider`,
-which runs no test): 4,862 in 153 files, on x86-64 under Python 3.14, with `FSBPYR_TEST_GLIBC`
+which runs no test): 4,864 in 153 files, on x86-64 under Python 3.14, with `FSBPYR_TEST_GLIBC`
 and `FSBPYR_CORPUS_APPS` unset; per-file counts come from the test ids. They include tests that
 fail on a host that lacks what they need. Some depend on the host and the Python
 ([Cases that do not apply](#cases-that-do-not-apply)):
 `test_portability.py` parametrizes over the host architecture's images, 35 on x86-64 and 33 on
 aarch64 (two of its tests run once per image, and `archlinux:latest` has no arm64 image);
-`test_corpus.py` leaves out `tensorflow` on 3.14 (64 of the 65 apps run; the corpus runs on the
+`test_corpus.py` leaves out `tensorflow` on 3.14 (65 of the 66 apps run; the corpus runs on the
 default Python only), and on 3.15 three of `test_compat.py`'s checks, `test_natives.py` and
 `test_portability.py`'s `heavy` tests go. Nothing was deselected in the count above. In the EL8
 test mode `sanitized` tests run with the release launcher only, those two portability tests also
@@ -662,16 +664,16 @@ on the two EL8 images, and `test_el8_apps_run_on_el8` is not generated.
 
 | Layer | Files | Tests |
 |---|---|---|
-| `tests/unit` (top level) | 29 | 944 |
+| `tests/unit` (top level) | 29 | 945 |
 | `tests/unit/boot` | 23 | 387 |
 | `tests/unit/builder` | 19 | 793 |
 | `tests/unit/payload` | 11 | 441 |
 | `tests/unit/runtime` | 9 | 258 |
 | `tests/integration` | 17 | 858 |
-| `tests/e2e` | 45 | 1,181 |
-| All | 153 | 4,862 |
+| `tests/e2e` | 45 | 1,182 |
+| All | 153 | 4,864 |
 
-### tests/unit (top level): 29 files, 944 tests
+### tests/unit (top level): 29 files, 945 tests
 
 | File | Tests | What it tests, and how |
 |---|---|---|
@@ -680,7 +682,7 @@ on the two EL8 images, and `test_el8_apps_run_on_el8` is not generated.
 | [`test_cli_docs.py`](../tests/unit/test_cli_docs.py) | 35 | One source for help, completions and man page: bash completion, the man page's sections, options, keys, variables, exit statuses and examples (checked with groff); and docs against code: the README's quickstart, `CONTRIBUTING.md`'s release verification naming no version, `docs/compatibility.md`'s tables, quoted messages, `src/` paths in `docs/*.md`, `docs/format.md`'s version. |
 | [`test_compat.py`](../tests/unit/test_compat.py) | 3 | `fsbpyr.compat`: every module of the package imports, the zstd module, the usable core count. |
 | [`test_contain.py`](../tests/unit/test_contain.py) | 5 | `tests/support/contain.py` ([Containment](#containment-of-app-runs)) with commands that stop by themselves: a normal run, and a detached survivor, a pipe-holding descendant, a timeout and a self-restarting command killed and failing. |
-| [`test_corpus_locks.py`](../tests/unit/test_corpus_locks.py) | 75 | Each corpus app's lock against `no-wheels.txt` ([The corpus](#wheels-sdists-and-known-failures)), plus `locks.usable` and `locks.installed`. |
+| [`test_corpus_locks.py`](../tests/unit/test_corpus_locks.py) | 76 | Each corpus app's lock against `no-wheels.txt` ([The corpus](#wheels-sdists-and-known-failures)), plus `locks.usable` and `locks.installed`. |
 | [`test_dispatch.py`](../tests/unit/test_dispatch.py) | 30 | `fsbpyr.dispatch`: a build for another Python runs that Python's variant of the same release, fetched from `FakeReleases` (`subprocess.run` recorded): caching, offline use, verification, truncated downloads, a too-new glibc, developer builds, names the collector keeps, `--glibc` passed on, and the variant told where the handing fsbpyr is. Marked `version_rule`. |
 | [`test_downloads.py`](../tests/unit/test_downloads.py) | 7 | `tests/support/downloads.py`: seeding from kept files, files not matching their pin, keeping a session's downloads, pruning only same-baseline runtimes, a kept PBS distribution. |
 | [`test_el8_stub_tool.py`](../tests/unit/test_el8_stub_tool.py) | 4 | `tools/release/el8-stub.py` on synthetic ELF stubs: one needing at most glibc 2.28 with the expected runtime id written under its asset name with its SHA-256; one needing `GLIBC_2.34` or carrying another runtime id exits 1; a missing runtime names `fsbpyr runtime build --python 3.14 --glibc 2.28`; a bad command line exits 2. |
@@ -820,7 +822,7 @@ Writer and reader on specs from `make_spec`; edge cases from `tests/support/edge
 | [`test_upstream_watch.py`](../tests/integration/test_upstream_watch.py) | 4 | `tools/upstream-watch.sh` against a fake `gh` serving python-build-standalone releases: up to date, a newer release opening or updating an issue, no release with the archive. |
 | [`test_worker_venvs.py`](../tests/integration/test_worker_venvs.py) | 10 | [`worker_venvs.py`](../tests/support/worker_venvs.py) on real pytest runs with three workers: each in an environment of its own, subprocesses included, removed after the run, and a worker in anything else stopping the run. The runs leave out `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX`, so the `.pyc` a first import writes is where the test looks, whatever the suite runs under. |
 
-### tests/e2e: 45 files, 1,181 tests
+### tests/e2e: 45 files, 1,182 tests
 
 | File | Tests | What it tests, and how |
 |---|---|---|
@@ -829,7 +831,7 @@ Writer and reader on specs from `make_spec`; edge cases from `tests/support/edge
 | [`test_cache_root.py`](../tests/e2e/test_cache_root.py) | 30 | The launcher's cache root checks (marked `sanitized`): roots below directories others may write to, symlinks and loops, `..`, relative roots, user namespaces, another user's symlink; a refused cache directory stopping an app at its extension's import with `fsbpyr: cannot start <executable>: refusing cache directory <path>: ...` and exit 70. |
 | [`test_compat.py`](../tests/e2e/test_compat.py) | 44 | The `compat` fixture's matrix against the venv, the `mp` fixture's start methods, helper interpreters (also with `mp` an fs-package) and the instance limit, forged multiprocessing children, scripts through `sys.executable`, `sys.argv[0]`, the restart idiom, the `datafiles` checks, the build information tracing every dist to the lock. |
 | [`test_cores.py`](../tests/e2e/test_cores.py) | 6 | How many threads the launcher's parallel work runs on, through `probes/cores.c` on a pretend kernel: the CPUs the process may use, at most 8, also past the 1024 CPUs a `cpu_set_t` holds. |
-| [`test_corpus.py`](../tests/e2e/test_corpus.py) | 66 | One test per corpus app with wheels for the Python and machine (64 apps on 3.14), the `expect` check, and the `plugins` fixture ([The corpus](#the-corpus)). |
+| [`test_corpus.py`](../tests/e2e/test_corpus.py) | 67 | One test per corpus app with wheels for the Python and machine (65 apps on 3.14), the `expect` check, and the `plugins` fixture ([The corpus](#the-corpus)). |
 | [`test_signatures.py`](../tests/e2e/test_signatures.py) | 163 | `launcher/sig.c` through `probes/sig.c`, and `_fsbpyr`'s functions on both launchers: RFC 8032, ACVP and all of Wycheproof's Ed25519 and ML-DSA-65 cases, malleated signatures, bad key files and their size limit, halves past the second, buffers OpenSSL fills to their bound, no library context, the openssl.cnf matrix, the error queue, sig.c's declarations against OpenSSL's headers. |
 | [`test_signing.py`](../tests/e2e/test_signing.py) | 36 | `key`, `sign`, `verify` and signing in `build` on a built fsbpyr with test keys pinned, against the release script: the passphrase on a pty, what the build's processes get, where a `.sig` goes, planted modules, this tree's own pins refusing test keys. |
 | [`test_verify.py`](../tests/e2e/test_verify.py) | 66 | `verify` on a built fsbpyr with test keys pinned: files named by option and variable, no fallback; a file of fsbpyr against its release on a local server, with a replayed signature, another key or project, a forged tag, a bad file beside it, no network; the warning; the Security chapter's quick start as printed. |

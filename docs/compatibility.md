@@ -257,6 +257,7 @@ comment in its `pyproject.toml`.
 | `lxml` | libxml2 and libxslt bundled in the wheel | none |
 | `pillow` | Pillow's codecs and embedded font | none |
 | `pytest-plugin` | a pluggy plugin found through an entry point | none |
+| `regex` | a C extension compiled on the build machine from its sdist (`[tool.uv] no-binary-package`), which no one has tested: regex's own tests from that sdist, in the venv and the executable; the build must record it as `built-from-sdist` | none |
 | `setuptools-vendor` | the libraries setuptools vendors | none |
 
 `tests/fixtures/projects/plugins` is a host and two plugin distributions with a custom

@@ -262,7 +262,7 @@ stdout and stderr; one output must contain the app's `expect` string, so that tw
 alike do not pass. `FSBPYR_CORPUS_APPS` runs a
 comma-separated subset.
 
-The corpus has 65 apps, 35 of which need no `[tool.fsbpyr]` setting. An app whose lock installs a
+The corpus has 66 apps, 36 of which need no `[tool.fsbpyr]` setting. An app whose lock installs a
 package without a manylinux_2_34 wheel for a Python, and does not build it from its sdist, is not
 run there ([Wheels, sdists and known failures](Dev-Testing.md#wheels-sdists-and-known-failures)):
 `tensorflow` on 3.14, on both targets. No app is marked as a known failure. In the
@@ -361,6 +361,7 @@ a comment of its `pyproject.toml`.
 | `lxml` | libxml2 and libxslt bundled in the wheel | none |
 | `pillow` | Pillow's codecs and embedded font | none |
 | `pytest-plugin` | a pluggy plugin found through an entry point | none |
+| `regex` | a C extension compiled on the build machine from its sdist (`[tool.uv] no-binary-package`), which no one has tested: regex's own tests from that sdist, in the venv and the executable; the build must record it as `built-from-sdist` | none |
 | `setuptools-vendor` | the libraries setuptools vendors | none |
 
 [`tests/fixtures/projects/plugins`](../tests/fixtures/projects/plugins) is a host and two plugin

@@ -61,7 +61,7 @@ in a venv**.
 
 ## Use cases
 
-Tests establish every use case below: the corpus ([`tests/corpus`](../tests/corpus)) is 65
+Tests establish every use case below: the corpus ([`tests/corpus`](../tests/corpus)) is 66
 projects, one console script each, whose commands give the same exit code, stdout and stderr as
 in a venv on every Python and target where their packages have wheels;
 [Compatibility](Dev-Compatibility.md#tested-on-real-applications) lists each app's risk and
@@ -77,8 +77,8 @@ output with what `python3 script.py` or uv prints
 | Applied mathematics and data | 14 | 7 |
 | Physics and chemistry | 9 | 3 |
 | Services | 17 | 12 |
-| Developer tools | 6 | 5 |
-| **Total** | **65** | **35** |
+| Developer tools | 7 | 6 |
+| **Total** | **66** | **36** |
 
 ### By behaviour
 
@@ -88,6 +88,7 @@ Rows that name no setting need none.
 |---|---|---|
 | imports pure-Python packages and compiled extensions | all; `pandas-csv`, `scipy`, `fitting`, `qutip` nothing else | modules from memory, extensions from the cache |
 | loads extensions with bundled shared libraries | `psycopg`, `messaging`, `lxml`, `pillow`, `faiss`, `dataframes` | extracts them with the extension that needs them |
+| has an extension compiled on the build machine | `regex` (a dependency compiled from its sdist, run against its own tests); `cext` in the fixtures (the project's own) | packs it as compiled, a dependency recorded as `built-from-sdist`; stops the build when it needs a newer glibc than the app is built for |
 | uses an extension built with mypyc | `black`; `charset_normalizer` in the `compat` fixture | a mypyc package's `__path__` is its cache directory; data files next to it need `fs-packages` (`black`) |
 | reads data files next to its `__file__` | `flask-jinja`, `django`, `sklearn`, `astropy`, `pint`, `statsmodels`, `optuna`, `materials`, `pyscf`, `geo`, `nlp`, `vision`, `transformers`, `lightning` | `fs-packages` |
 | reads its data through `importlib.resources` | `validation` | served from the payload |
@@ -141,5 +142,5 @@ Rows that name no setting need none.
 | **command table** | the entrypoint of an executable of several commands: `name=target` lines |
 | **scripts root** | `_fsbpyr_scripts`, the reserved package for the files of a project without a build system, a directory of scripts or a single script |
 | **tool binary** | an executable built from a directory holding only a requirements file |
-| **corpus** | the 65 applications in `tests/corpus` |
+| **corpus** | the 66 applications in `tests/corpus` |
 | **D1, D2, ...** | design decisions of the implementation plan's [§2 Key decisions](../docs/IMPLEMENTATION_PLAN.md#2-key-decisions) |

@@ -1,0 +1,6 @@
+# regex is compiled here from its sdist ([tool.uv] no-binary-package in pyproject.toml)
+sdists = ["regex"]
+expect = "regex tests passed"
+
+[[command]]
+argv = []

@@ -119,4 +119,8 @@ A package without a wheel for fsbpyr's baseline (manylinux_2_34) on some Python 
 `tests/unit/test_corpus_locks.py` reads every app's lock for each Python and both machines,
 and fails where it finds a package without a wheel and the list names none of the app's, so
 no app is built from an sdist by surprise. A pure-Python package that publishes an sdist only
-goes into the app's `commands.toml` instead, as `sdists = ["<package>"]`.
+goes into the app's `commands.toml` instead, as `sdists = ["<package>"]`, and so does a package
+the app compiles on the build machine on purpose (`[tool.uv] no-binary-package` in its
+`pyproject.toml`, which the venv's `uv sync` and the build's both follow: the `regex` app). The
+test fails unless the build records each package of `sdists` as built from its sdist
+(`built-from-sdist` in `fsbpyr inspect --json`).

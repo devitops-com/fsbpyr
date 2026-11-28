@@ -80,7 +80,7 @@ Scripts have no `pyproject.toml` of a project to hold the table:
 
 ## Does my app need settings?
 
-Many apps need none: of the 65 apps in the corpus, 35 build and run with no `[tool.fsbpyr]`
+Many apps need none: of the 66 apps in the corpus, 36 build and run with no `[tool.fsbpyr]`
 table at all. Most of the others name one or two packages in `fs-packages`. To find out for your
 app:
 

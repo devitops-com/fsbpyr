@@ -1,0 +1,19 @@
+[project]
+name = "corpus-regex"
+version = "1.0.0"
+description = "fsbpyr corpus app: a C extension compiled from its sdist on the build machine, run against its own tests"
+requires-python = ">=3.12"
+dependencies = ["regex>=2026.11"]
+
+[project.scripts]
+corpus-regex = "corpus_regex.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+# regex publishes wheels; this compiles its _regex.c from the sdist instead, in the test's venv
+# and in the build alike (both are a `uv sync` of this project), so the app runs a wheel that
+# nobody has tested before
+no-binary-package = ["regex"]

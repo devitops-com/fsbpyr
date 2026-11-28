@@ -15,6 +15,7 @@ removed when it passes. full-suite.yml's el8-corpus job runs a few of the apps
 (FSBPYR_CORPUS_APPS) with the glibc 2.28 stub (FSBPYR_TEST_GLIBC=2.28).
 """
 
+import json
 import os
 import platform
 import shutil
@@ -24,6 +25,8 @@ import pytest
 
 from fsbpyr.build import TARGET_PYTHON
 from fsbpyr.cli import main
+from fsbpyr.manifest import built_here
+from fsbpyr.payload.reader import Executable
 from fsbpyr.runtime import registry
 from fsbpyr.runtime.registry import Runtime
 
@@ -73,11 +76,20 @@ def _remove(tree: Path) -> None:
     shutil.rmtree(tree)
 
 
+def _built_here(executable: Path) -> list[str]:
+    """The distributions that ``executable``'s build_info records as built from their sdists on
+    the build machine (``built-from-sdist`` in its ``dists``, as ``fsbpyr inspect --json``)."""
+    with Executable.open(executable) as opened:
+        return built_here(json.loads(opened.payload.build_info)["dists"])
+
+
 def _check(app: str, result: corpus.Result, tmp: Path, runtime: Runtime) -> None:
     """Builds ``app`` and compares its commands with the venv's; fails with what differs."""
     project, venv, executable = _prepare(corpus.CORPUS / app, app, tmp, runtime)
     result.built = main(["build", str(project), "-o", str(executable)]) == 0
     assert result.built, f"{app}: the build failed"
+    unbuilt = sorted(set(corpus.sdists(app)) - set(_built_here(executable)))
+    assert not unbuilt, f"{app}: not built from its sdist on this machine: {unbuilt}"
     outcomes, differences = _compare(result, (project, venv, executable), tmp, app)
 
     shown = "\n".join(differences)
