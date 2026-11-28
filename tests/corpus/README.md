@@ -3,9 +3,9 @@
 Each directory here is a small application that uses real libraries the way real code does.
 `tests/e2e/test_corpus.py` builds it with fsbpyr, runs each command of its `commands.toml` in
 the app's venv and in the built executable, and compares exit code, stdout and stderr; one
-output must also contain the app's `expect` string. `make test-corpus` runs the corpus
-(`PYTHON=3.X` for another Python); full-suite.yml's corpus job runs it for every Python and
-target. The apps and the risk each covers are listed in
+output must also contain the app's `expect` string. `make test-corpus` runs the corpus, and
+full-suite.yml's corpus job runs it for every target, on the default Python only (owner,
+2026-11-28). The apps and the risk each covers are listed in
 [docs/compatibility.md](../../docs/compatibility.md#tested-on-real-applications).
 
 ## An app's files

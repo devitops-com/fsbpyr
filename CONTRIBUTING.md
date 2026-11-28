@@ -114,7 +114,7 @@ it lacks. Install everything under "What the tests need" below before you run th
 clang's static analyzer over the launcher's C sources and exits 1 when the analyzer has
 findings, which fails full-suite.yml's run. Every target that
 checks or tests but `make test-vm` takes `PYTHON=3.X` (3.12 to 3.15, on the command line only)
-to run on that Python's variant. The end-to-end tests
+to run on that Python's variant, but `make test-corpus` the default one only. The end-to-end tests
 use a cached runtime or build one, which needs clang and lld 23 or newer: the `make` targets
 put LLVM's clang and lld 23 that `tools/release/llvm23` pins first on PATH (fetched once, see
 [Building from source](#building-from-source)); run directly, they fail without a clang 23 on
@@ -145,9 +145,10 @@ The tiers, from fastest to most complete:
   workflow run full-suite.yml --ref main`), and whenever else it is wanted. Nothing starts it
   by itself: not a pull request, not a merge into main (which requires no check), not a
   schedule. Every run is the whole suite, once per target (x86-64 on `ubuntu-24.04`, aarch64 on
-  `ubuntu-24.04-arm`) and Python, with every tool and setting the tests need present (nothing
-  skips), and `make release` and the draft job require a green run on main, aarch64 jobs
-  included, for the commit a release is made from, in which every job succeeded
+  `ubuntu-24.04-arm`) and Python (the corpus on the default Python only: owner, 2026-11-28; its
+  wheels for four Pythons were an 18 GiB cache), with every tool and setting the tests need
+  present (nothing skips), and `make release` and the draft job require a green run on main,
+  aarch64 jobs included, for the commit a release is made from, in which every job succeeded
   (`tools/release/green-run.sh`: none skipped, none failed under `continue-on-error`). The
   fuzzer runs for 600 s (`FSBPYR_FUZZ_SECONDS`) when `src/fsbpyr/launcher` or `tests/fuzz`
   changed since the last tag, else for 30 s, and the readers of keys for a quarter of that,
@@ -168,10 +169,10 @@ The tiers, from fastest to most complete:
   naming it: root's own directories, a second user, a supplementary group, strace, groff,
   podman and the rest of "What the tests need".
 - `make test-corpus`: the corpus (`tests/corpus`: 65 applications, each built and compared with
-  its venv; `PYTHON=3.X` for another Python), in 8 processes. It needs the network (gigabytes
-  of wheels on a first run, kept in uv's cache) and up to a few gigabytes of temporary space
-  per app, and runs every app contained; about 4 minutes per Python on 24 cores once the wheels
-  are cached.
+  its venv), on the default Python only (another `PYTHON=3.X` stops it), in 8 processes. It
+  needs the network (gigabytes of wheels on a first run, kept in uv's cache) and up to a few
+  gigabytes of temporary space per app, and runs every app contained; about 4 minutes on 24
+  cores once the wheels are cached.
 - `make test-container`: everything but `tests/e2e/test_portability.py` and the corpus in the
   Containerfile's `test` stage, a Debian trixie container where `tools/test-setup.sh` has added
   those things and the suite runs as the user `tester`. It needs only podman, make and uv on

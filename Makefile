@@ -42,7 +42,7 @@ else
 WITH_LLVM23 := clang23="$$(bash tools/bootstrap.sh --llvm23)" && export PATH="$${clang23%/*}:$$PATH" &&
 endif
 
-.PHONY: help bootstrap build install uninstall test test-ci test-prereqs test-container test-corpus test-portability test-el8 test-el8-stub test-el8-portability test-vm perf mutate check check-c release-prep release release-assets release-sign release-audit release-check mirror wiki-lint wiki-build wiki-publish clean
+.PHONY: help bootstrap build install uninstall test test-ci test-prereqs test-fetch test-container test-corpus test-portability test-el8 test-el8-stub test-el8-portability test-vm perf mutate check check-c release-prep release release-assets release-sign release-audit release-check mirror wiki-lint wiki-build wiki-publish clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -160,6 +160,9 @@ test-ci: ## Run the core of the test suite in JOBS processes
 test-prereqs: ## List the tools and environment conditions the full test suite needs that this machine lacks
 	$(TESTENV) $(UVRUN) python -m tests.support.requires
 
+test-fetch: ## Fill uv's cache with what the tests install (tools/test-fetch.sh; network)
+	bash tools/test-fetch.sh
+
 # Everything but the portability tests (`podman run` inside podman) and the corpus, in the
 # Containerfile's `test` stage: Debian trixie as `tester`, with the packages and users
 # tools/test-setup.sh adds.
@@ -186,10 +189,15 @@ test-container: ## Run the whole suite but the portability tests and the corpus 
 				--ignore=tests/e2e/test_portability.py --ignore=tests/e2e/test_corpus.py'
 
 # The real-world corpus (tests/corpus, TST-3), as full-suite.yml's corpus job runs it: each app
-# in one of JOBS processes. It needs the network (gigabytes of wheels on a first run, kept in
-# uv's cache) and up to a few gigabytes of temporary space per app while it runs.
-test-corpus: ## Run the real-world corpus in JOBS processes (PYTHON=3.X; network)
+# in one of JOBS processes, on the default Python only (owner, 2026-11-28); another PYTHON stops
+# it. It needs the network (gigabytes of wheels on a first run, kept in uv's cache) and up to a
+# few gigabytes of temporary space per app while it runs.
+test-corpus: ## Run the real-world corpus in JOBS processes, on the default Python only (network)
+ifneq ($(PYTHON_MINOR),$(shell cut -d. -f1,2 .python-version))
+	@echo "ERROR: the corpus runs on the default Python only (.python-version), not $(PYTHON)" >&2; exit 1
+else
 	$(TESTENV) $(CONTAINED) $(UVRUN) pytest -n $(JOBS) --dist load tests/e2e/test_corpus.py
+endif
 
 # The portability matrix (tests/e2e/test_portability.py): 12 images pulled and run with podman,
 # on $(BIN)'s builds of the fixtures (tools/portability-apps.sh); needs llvm-objdump.

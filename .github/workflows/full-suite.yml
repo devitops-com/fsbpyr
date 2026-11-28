@@ -29,7 +29,7 @@ name: Full suite
 # again. A merge never carries a CI skip instruction in its message: GitHub applies it to a tag
 # pushed on that commit too, and release.yml would not run. The fuzz corpora are kept in
 # actions/cache (release.yml stays cache-free).
-# One fsbpyr per Python version and per target (Phase 9): every job but the EL8 ones (below) runs
+# One fsbpyr per Python version and per target (Phase 9): every job but the corpus and EL8 ones runs
 # once per (target, Python) entry, the development environment on that Python and that variant's
 # executable (dist/fsbpyr for the default version, the one .python-version pins; dist/fsbpyr-3.X
 # for the others), each target on a runner of its architecture (x86_64-linux-gnu on
@@ -384,14 +384,16 @@ jobs:
   # same container and user as the suite; temporary files on the container's disk, not a
   # tmpfs: a big app's venv, executable and caches take gigabytes while it runs. `make
   # test-corpus` builds the runtime (and fetches clang/lld 23) itself. The runner's file system
-  # is at /runner-host, as in the suite job.
+  # is at /runner-host, as in the suite job. On the default Python only, which el8-python reads
+  # (owner, 2026-11-28: the corpus's wheels for four Pythons were an 18 GiB cache).
   corpus:
     name: corpus (${{ matrix.target }}, Python ${{ matrix.python }})
+    needs: el8-python
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.12", "3.13", "3.14", "3.15"]  # as in the suite job
+        python: ${{ fromJSON(format('["{0}"]', needs.el8-python.outputs.python)) }}  # the default Python only
         target: ["x86_64-linux-gnu", "aarch64-linux-gnu"]
         include:
           - {target: "x86_64-linux-gnu", runner: "ubuntu-24.04"}
@@ -646,7 +648,8 @@ jobs:
   # reads (owner, 2026-10-26: CI minutes; the stubs differ per Python only in the linked
   # libpython, which el8-stub checks for every Python).
 
-  # The default Python, the one .python-version names, for the EL8 jobs but el8-stub.
+  # The default Python, the one .python-version names, for the corpus and the EL8 jobs but
+  # el8-stub.
   el8-python:
     name: el8 python
     runs-on: ubuntu-24.04

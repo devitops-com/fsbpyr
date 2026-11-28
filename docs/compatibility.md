@@ -156,14 +156,14 @@ list cannot drift from the code. It says nothing about packages that are not in 
 ## Tested on real applications
 
 Besides the fixtures, a corpus of small applications is built and run in the corpus job of
-`full-suite.yml`, which runs on request (before every release), for each Python (3.12 to 3.15)
-and each target (x86-64 and aarch64); `make test-corpus` runs it locally. A release itself runs
-no tests: it publishes a commit whose run passed. Each app is a project in
+`full-suite.yml`, which runs on request (before every release), for each target (x86-64 and
+aarch64) on the default Python only (owner, 2026-11-28); `make test-corpus` runs it locally. A
+release itself runs no tests: it publishes a commit whose run passed. Each app is a project in
 `tests/corpus/<name>` with its own `uv.lock`; the test runs its commands in a venv and in the
 built executable, each run with an empty home directory of its own, and compares exit code,
 stdout and stderr ([tests/corpus/README.md](../tests/corpus/README.md)). An app is not run on a
 Python where a package of its lock has no wheel for manylinux_2_34 (`tests/support/no-wheels.txt`:
-on 3.15, 23 apps; `tensorflow` also on 3.14, and it has no 3.14 or 3.15 wheels at all). An
+`tensorflow` on 3.14, which has no 3.14 or 3.15 wheels at all). An
 app that fails is marked in its directory's `commands.toml` as a known failure: the test
 expects the failure and goes red once it is fixed; no app is marked at present. The
 `[tool.fsbpyr]` column is what the app needs beyond the defaults; each setting's reason is a
