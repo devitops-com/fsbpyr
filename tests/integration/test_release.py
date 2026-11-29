@@ -1330,6 +1330,10 @@ def test_the_corpus_job_runs_make_test_corpus() -> None:
     assert "FSBPYR_TESTS_REQUIRE_ALL" not in job
     assert "--junitxml=corpus.xml" in job
     assert "tmpfs" not in job  # big apps: temporary files on disk
+    # the regex app compiles its C extension from its sdist: a C compiler and the C library's
+    # headers, which the suite job has from tools/test-setup.sh
+    packages = job.split("--no-install-recommends \\\n", 1)[1].split("\n", 1)[0].split()
+    assert {"gcc", "libc6-dev"} <= set(packages)
 
 
 def test_the_portability_job_runs_on_the_host_after_the_suite() -> None:

@@ -7,8 +7,9 @@ output must also contain the app's `expect` string. `make test-corpus` runs the 
 full-suite.yml's corpus job runs it for every target, on the default Python only (owner,
 2026-11-28). Run `make test-fetch` first on a new machine, after a uv upgrade or after a lock
 changed: it fills uv's cache with what the apps install, which the test's `uv sync` would
-otherwise download within its 300-second timeout (tests/support/differential.py). The apps and
-the risk each covers are listed in
+otherwise download within its 300-second timeout (tests/support/differential.py). The `regex`
+app compiles its extension from its sdist, so the machine needs a C compiler (`cc`) and the C
+library's headers (gcc and libc6-dev on Debian). The apps and the risk each covers are listed in
 [docs/compatibility.md](../../docs/compatibility.md#tested-on-real-applications).
 
 ## An app's files
