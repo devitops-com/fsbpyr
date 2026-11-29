@@ -10,6 +10,8 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-11-29
+
 ### Added
 - **`make mutate FILE=x.c TESTS=...`**, mutation testing of the launcher's C code
   (`tools/mutate-c.py`, owner 2026-11-08): one operator at a time changed in that source, in a
