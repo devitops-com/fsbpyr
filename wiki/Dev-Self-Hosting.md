@@ -86,6 +86,16 @@ Debian trixie podman container that installs the pinned Python at start, with th
 `make bootstrap PYTHON=3.12` runs steps 1 to 3 for that Python's variant, in `.venv-3.12` and
 into `dist/stage1-3.12` to `dist/stage3-3.12` and `dist/fsbpyr-3.12`, and installs nothing.
 
+No earlier fsbpyr is needed, because fsbpyr is written in Python: stage 1 is built by fsbpyr's
+own source, run by a Python interpreter (`uv run --locked fsbpyr build`). A compiler written in
+the language it compiles, a C compiler in C or rustc in Rust, cannot start from its source
+alone: an earlier build of itself, or another compiler, has to build its first stage (GCC's
+first stage is built by the compiler already on the host). What fsbpyr takes ready-made instead
+is what steps 1 and 2 name: a Python interpreter and uv to run the source, with the dependencies
+`uv.lock` pins; clang and lld 23 for the launcher's C code; the python-build-standalone archive,
+whose prebuilt static libraries are linked into the stub and whose CPython compiles the standard
+library; and the Debian 12 packages of the glibc sysroot.
+
 Measured: from an empty fsbpyr cache (clang and lld 23 already fetched, uv's cache warm), steps 1
 to 3 took 98 seconds: fetching the archive and the sysroot, linking the launcher,
 compiling the standard library and the three stages. The runtime was
@@ -104,9 +114,10 @@ members by content ([`_Blobs.key`](../src/fsbpyr/payload/writer.py#L227-L238)), 
 same from the cache's zstd frames or an executable's raw content, and larger blobs are the same
 frames, carried verbatim. That holds only while the venv's CPython and zstd match the runtime's.
 `bootstrap.sh` requires only stages 2 and 3 to be equal
-([§5](../docs/IMPLEMENTATION_PLAN.md#5-bootstrap-and-self-hosting-procedure));
-`test_self_hosting_reaches_a_fixed_point` requires all three
-([Testing](Dev-Testing.md#determinism-checks)).
+([§5](../docs/IMPLEMENTATION_PLAN.md#5-bootstrap-and-self-hosting-procedure)), and that is all
+the project requires; `test_self_hosting_reaches_a_fixed_point` also checks that stage 1 equals
+them, which holds today but is not required ([Testing](Dev-Testing.md#determinism-checks),
+[below](#why-stages-2-and-3-must-be-the-same-bytes)).
 
 ## From a released fsbpyr
 
@@ -276,3 +287,15 @@ The comparison cannot see:
 Stage 1 is not built by an fsbpyr executable of the checkout (a release adds its own version and
 boot code; from source, the venv's CPython and zstd build it), so stage 2 is the first that
 counts.
+
+Of the three levels below, the project requires only the first, which is what a compiler's
+bootstrap delivers (owner, 2026-11-29; [D15](../docs/IMPLEMENTATION_PLAN.md#2-key-decisions)):
+
+| | What |
+|---|---|
+| **Required** | On each machine, stages 2 and 3 are the same bytes, whatever fsbpyr and uv the build started from. Two machines that start from 0.30.0 with uv 0.13.2 and from 0.31.0 with uv 0.13.10 get different binaries (each records the uv that ran its build), but on each, stage 2 must equal stage 3 |
+| **Expected, not required** | The same fsbpyr and uv, building the same sources on two machines, give the same binary |
+| **Holds today, not required** | Stage 1 from source equals stages 2 and 3 ([above](#from-c-and-python-sources-make-bootstrap)), which `test_self_hosting_reaches_a_fixed_point` asserts; the full suite's `reproduce` job rebuilds from source on another runner, as another user, and its `compare` job finds the build's bytes ([`build.yml`](../.github/workflows/build.yml)); [`release-sign.sh`](../tools/release/release-sign.sh) signs nothing of a release whose default Python's executables or EL8 stubs are not the bytes the full suite built from the same commit, and burns the version; the User Guide promises the same bytes from the same sources, fsbpyr and uv ([Overview](User-Overview.md), [Installing](User-Installing.md#with-a-released-fsbpyr)) |
+
+The checks and promises of the last row stay while they hold. If one stops holding, that check
+or sentence is what changes: as long as the first row holds, fsbpyr is not at fault.

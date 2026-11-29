@@ -199,6 +199,9 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   files, the licence notices, `install.sh` and `SHA256SUMS` are not rebuilt, although
   `docs/IMPLEMENTATION_PLAN.md` said every asset was and `full-suite.yml` said its build is exactly
   the release's.
+- **The self-hosting page and the plan's D15 say what is required of the bootstrap** (owner,
+  2026-11-29): on each machine, stages 2 and 3 are the same bytes, whatever fsbpyr and uv it
+  started from; the other comparisons hold today and stay, but are not required.
 - **Smaller documentation corrections.** The contributing guide lists all of `make test-ci`'s
   end-to-end files, `test_signing` and `test_selfupdate` included, and the LLVM tools the launcher
   coverage test needs. `docs/performance.md` lists the `reads` and `hole_bytes` trace counters and

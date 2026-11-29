@@ -929,6 +929,7 @@ clang/lld 23 then; the switch to it came in 0.23.0 (see SEC-4).
   - In the same run, `compare` ends within 1 minute of `build`, by job times, because `reproduce` runs alongside `build`.
 - Effort: M. Depends on: REP-1, REL-2. Owner decision: none. This checks what D4's self-hosting cannot.
 - Status (0.24.0, 2026-10-22): `reproduce` and `compare` are jobs of build.yml that run under `checks`, per (target, Python) entry, on a fresh runner with the same image, the pinned uv and no snapshot. They run in full-suite.yml for every push to main and not in release.yml: `publish` needs `build` and `sbom` only, so a tag is covered through the full-suite run of its commit, whose `compare` also checks the SBOMs byte for byte (REP-7).
+- Status (unreleased, 2026-11-28): tests/e2e/test_build.py::test_builds_do_not_depend_on_the_build_environment, extended as above in 51ebbeb, is removed (owner: only stage 2 == stage 3 is required; a build's environment is the user's responsibility).
 
 ### DOC-1 Document how an executable differs from a venv, what the target must provide, and what is tested
 - Why: users learn these differences only by hitting them, and the lists of tested distributions and packages exist only as test constants. Gaps: deps/runtime-differences-undocumented, dx/no-limitations-troubleshooting-docs, maturity/no-user-facing-scope-and-limitations (medium); deps/interpreter-config-differences-undocumented, native/stdlib-and-system-data-undocumented, native/noexec-hint-partial, security/env-var-docs, repro/offline-airgap-workflow (low); the documentation half of native/cxx-sdist-rebuild-unsupported (medium; the rest is deferred, §4). eval:264, 339, 390, 455-457.
@@ -1029,6 +1030,7 @@ Done on 2026-10-20: all 14 items are merged into main and released in 0.21.0.
   - tests/unit/test_inspect.py covers the schema.
   - stage2 == stage3.
 - Effort: M. Depends on: NAT-2, REP-1. Owner decision: none for these fields. Decided (owner, 2026-10-20; D28) only for a `git.dirty` flag, because D28 says uncommitted changes are not marked (§5 #7). If the flag is added, it counts tracked files only, with `git --no-optional-locks -c core.fsmonitor=false diff --quiet HEAD --`, so no fsmonitor hook runs, the index is not rewritten, and an untracked eval.md does not mark builds dirty.
+- Status (unreleased, 2026-11-28): the rebuild against the sysroot is removed (owner: only the launcher uses the sysroot), so staging sets SOURCE_DATE_EPOCH for the uv steps only, and the linux_* test that served the glibc rebuild (`built_here_above`) and the rebuild environment of "Done when" no longer apply.
 
 ### REP-4 Ship third-party licence notices with releases and apps
 - Why: fsbpyr's release and every app statically link OpenSSL (Apache-2.0), libffi, libedit, ncurses, expat, mpdecimal, SQLite, zlib, liblzma, zstd, bzip2, libuuid, HACL* and fsbpyr's MIT launcher, and every app holds fsbpyr's MIT boot modules. Yet they ship none of those notices, only CPython's LICENSE and the dist-info licences. Gaps: repro/third-party-license-notices-missing, maturity/third-party-license-notices (missed, medium). Not in eval.md.
