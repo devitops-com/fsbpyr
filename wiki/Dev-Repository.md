@@ -14,7 +14,7 @@ Repository: <https://github.com/devitops-com/fsbpyr>
 | [`stubs/_fsbpyr.pyi`](../stubs/_fsbpyr.pyi) | the type stub of `_fsbpyr`, the boot code's built-in module (`launcher/module.c`) |
 | [`tests/`](../tests) | unit, integration and end-to-end tests, C probes, the fuzzer, fixtures, the corpus, support code ([Testing](Dev-Testing.md)) |
 | [`docs/`](../docs) | design documents, below |
-| [`tools/`](../tools) | `bootstrap.sh`, `check-c.py`, `test-setup.sh`, `portability-apps.sh`, `runner-disk.sh`, `vm-smoke.py` and its pins `vm-pins.toml`, and watchers for upstream and toolchain releases |
+| [`tools/`](../tools) | `bootstrap.sh`, `check-c.py`, `test-setup.sh`, `test-fetch.sh`, `test-session.sh`, `portability-apps.sh`, `runner-disk.sh`, `vm-smoke.py` and its pins `vm-pins.toml`, and watchers for upstream and toolchain releases |
 | [`tools/release/`](../tools/release) | release scripts, pinned uv (`uv.version`) and LLVM (`llvm23`), the installer template `install.sh.in`, the SBOM generator, and `el8-stub.py`, which takes a `--glibc 2.28` runtime's stub out and checks it |
 | [`wiki/`](../wiki) | this wiki's pages and diagram sources, changed with the code ([CONTRIBUTING.md](../CONTRIBUTING.md#the-wiki)) |
 | [`tools/wiki/`](../tools/wiki) | the wiki's build: link check (`make wiki-lint`), pages, diagrams, PDFs, and publishing to the GitHub and GitLab wikis (`make wiki-build`, `make wiki-publish`) |

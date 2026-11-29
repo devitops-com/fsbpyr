@@ -146,9 +146,11 @@ users ([Security](Dev-Security.md)).
   places blobs in a fixed order, bytecode is marshalled canonically whatever the build
   interpreter's flags or hash seed, the wheel fsbpyr writes has fixed timestamps and a sorted
   record, and the launcher links reproducibly. The zstd library version is an input, recorded
-  in the build information. Tests require identical bytes across paths, user masks,
-  caches, CPU counts and bootstrap stages
-  ([Testing: determinism checks](Dev-Testing.md#determinism-checks)).
+  in the build information. Tests and the full suite's rebuild on another runner check
+  identical bytes across paths, user masks, caches, CPU counts and bootstrap stages; of these,
+  the project requires only that stages 2 and 3 are the same bytes
+  ([Testing: determinism checks](Dev-Testing.md#determinism-checks),
+  [Self-hosting](Dev-Self-Hosting.md#why-stages-2-and-3-must-be-the-same-bytes)).
 - **Self-hosting.** fsbpyr builds its own executable; a released fsbpyr needs no compiler for
   its own Python, taking the stub and standard library from itself (`registry`,
   [Self-hosting](Dev-Self-Hosting.md)).

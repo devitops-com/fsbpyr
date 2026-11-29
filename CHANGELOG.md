@@ -10,6 +10,8 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-11-29
+
 ### Added
 - **`make mutate FILE=x.c TESTS=...`**, mutation testing of the launcher's C code
   (`tools/mutate-c.py`, owner 2026-11-08): one operator at a time changed in that source, in a
@@ -199,6 +201,9 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   files, the licence notices, `install.sh` and `SHA256SUMS` are not rebuilt, although
   `docs/IMPLEMENTATION_PLAN.md` said every asset was and `full-suite.yml` said its build is exactly
   the release's.
+- **The self-hosting page and the plan's D15 say what is required of the bootstrap** (owner,
+  2026-11-29): on each machine, stages 2 and 3 are the same bytes, whatever fsbpyr and uv it
+  started from; the other comparisons hold today and stay, but are not required.
 - **Smaller documentation corrections.** The contributing guide lists all of `make test-ci`'s
   end-to-end files, `test_signing` and `test_selfupdate` included, and the LLVM tools the launcher
   coverage test needs. `docs/performance.md` lists the `reads` and `hole_bytes` trace counters and
@@ -223,31 +228,22 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   runs on systems with an older glibc is the user's to take care of, with a ready-made wheel for
   the baseline instead of compiling, or otherwise. The tests of it no longer set a uv cache of
   their own, which only the rebuild's `uv cache clean` needed.
-- **The runtime is python-build-standalone 20261110's: the same CPython 3.12.16, 3.13.18, 3.14.10
-  and 3.15.2**, on x86-64 and aarch64; the x86-64 archives are still LLVM 23.1.3 bitcode (their
-  PYTHON.json; the aarch64 ones were not read). It brings zlib 1.4 (was 1.3.2),
-  which fixes CVE-2026-85091 and the other memory errors of its release notes, and expat 2.10.0
-  (was 2.9.0); OpenSSL 3.5.9, libmpdec 4.0.0 and SQLite 3.53.1 are unchanged (read from each
-  x86-64 interpreter). SQLite 3.53.1 still has CVE-2026-11822 and CVE-2026-11824 (FTS5, fixed in
-  3.53.2). An executable gets the new runtime when it is rebuilt with this fsbpyr. Every runtime
-  id changes, so cached runtimes are built again, and this release's EL8 stubs are new ones. (#139)
-- **The runtime is python-build-standalone 20261124's (was 20261110's): the same CPython 3.12.16,
-  3.13.18, 3.14.10 and 3.15.2**, on x86-64 and aarch64; the archives of both targets are still
-  LLVM 23.1.3 bitcode (their PYTHON.json, on x86-64 byte-identical to 20261110's; the 20261110
-  aarch64 archives were not read). It brings expat 2.11.0 (was 2.10.0), SQLite 3.54.1 (was
-  3.53.1), zstd 1.6.0 (was 1.5.7) and libffi 3.8.1 (was 3.8.0; the one version string in
-  `libffi.a`, not confirmed as libffi's); zlib 1.4, OpenSSL 3.5.9 and libmpdec 4.0.0 are unchanged
-  (read from each x86-64 interpreter, zstd from the 3.14 and 3.15 ones and from `libzstd.a` for
-  3.12 and 3.13; the aarch64 interpreters were not run, the version strings in their static
-  libraries are the same). The fixes that come with it, as upstream names them: in expat
-  CVE-2026-124317 (unknown-encoding handlers only) and CVE-2026-134703 (isolated UTF-16
-  surrogates), and CVE-2026-128241 of its xmlwf tool (its Changes); in SQLite 3.54.0
-  CVE-2026-119371 to CVE-2026-119379 and CVE-2026-119591 (sqlite.org's CVE list); in zstd
-  CVE-2026-124851 and further memory errors (its release notes); in libffi six security fixes,
-  named by GHSA id only. SQLite 3.54.1 is past 3.53.2, so CVE-2026-11822 and CVE-2026-11824 are no
-  longer open. An executable gets the new runtime when it is rebuilt with this fsbpyr. Every
-  runtime id changes, so cached runtimes are built again, and this release's EL8 stubs are new
-  ones. (#152)
+- **The runtime is python-build-standalone 20261124's (was 20261026's): the same CPython 3.12.16,
+  3.13.18, 3.14.10 and 3.15.2**, on x86-64 and aarch64; the archives of both targets are still LLVM
+  23.1.3 bitcode (their PYTHON.json). It brings zlib 1.4 (was 1.3.2), expat 2.11.0 (was 2.9.0),
+  SQLite 3.54.1 (was 3.53.1), zstd 1.6.0 (was 1.5.7) and libffi 3.8.1 (was 3.8.0; the one version
+  string in `libffi.a`, not confirmed as libffi's); OpenSSL 3.5.9 and libmpdec 4.0.0 are unchanged
+  (read from each x86-64 interpreter, zstd from the 3.14 and 3.15 ones and from `libzstd.a` for 3.12
+  and 3.13; the aarch64 interpreters were not run, the version strings in their static libraries are
+  the same). The fixes that come with it, as upstream names them: in zlib CVE-2026-85091 and the
+  other memory errors of its release notes; in expat CVE-2026-124317 (unknown-encoding handlers
+  only) and CVE-2026-134703 (isolated UTF-16 surrogates), and CVE-2026-128241 of its xmlwf tool (its
+  Changes); in SQLite 3.54.0 CVE-2026-119371 to CVE-2026-119379 and CVE-2026-119591 (sqlite.org's
+  CVE list); in zstd CVE-2026-124851 and further memory errors (its release notes); in libffi six
+  security fixes, named by GHSA id only. SQLite 3.54.1 is past 3.53.2, so CVE-2026-11822 and
+  CVE-2026-11824 (FTS5), open in 3.53.1, are fixed. An executable gets the new runtime when it is
+  rebuilt with this fsbpyr. Every runtime id changes, so cached runtimes are built again, and this
+  release's EL8 stubs are new ones. (#139, #152)
 - **Every fsbpyr compresses with libzstd 1.6.0 (was 1.5.7)**, the zstd of the new runtime (D15): on
   Python 3.12 and 3.13 `backports.zstd` is 1.8.1, which bundles 1.6.0 (1.8.0 bundled 1.5.7), and the
   launcher's vendored `zstd.h` is zstd 1.6.0's, as its release tarball has it (the functions the
@@ -255,18 +251,15 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   CPython 3.14 and 3.15 that uv 0.13.10 installs are builds of the same PBS release, so the tests
   run from source compress with 1.6.0 too; with an interpreter of an older build,
   `tests/unit/test_compat.py` fails on the zstd version. (#152)
-- **The release is built with uv 0.13.8 (was 0.13.7).** `tools/release/uv.version` and the
-  Containerfile name uv 0.13.8 with the SHA-256 of its release tarball for x86-64 and aarch64, as
-  uv publishes them and GitHub records them. The debian:trixie image pin is still the one the
-  registry serves.
-- **The release is built with uv 0.13.10 (was 0.13.8) on the current Debian trixie image**
+- **The release is built with uv 0.13.10 (was 0.13.6) on the current Debian trixie image**
   (`debian:trixie@sha256:3cda3ca4…`, Debian 13.8, was 13.7). `tools/release/uv.version` and the
   Containerfile name uv 0.13.10 with the SHA-256 of its release tarball for x86-64 and aarch64, as
-  uv publishes them and GitHub records them. Of the image's packages only `base-files`
-  (13.8+deb13u7 to 13.8+deb13u8), `libc6` and `libc-bin` (2.41-12+deb13u4 to 2.41-12+deb13u5),
-  `libssl3t64` and `openssl-provider-legacy` (3.5.7-1~deb13u3 to 3.5.9-1~deb13u1) and `zlib1g`
-  (1:1.3.dfsg+really1.3.1-1+b1 to 1:1.3.dfsg+really1.3.1-1+deb13u1) differ from the last one, on
-  amd64 and arm64. (#151)
+  uv publishes them and GitHub records them. Of the image's packages only `apt` and `libapt-pkg7.0`
+  (3.0.3 to 3.0.4), `base-files` (13.8+deb13u7 to 13.8+deb13u8), `libc6` and `libc-bin`
+  (2.41-12+deb13u4 to 2.41-12+deb13u5), `libssl3t64` and `openssl-provider-legacy` (3.5.7-1~deb13u3
+  to 3.5.9-1~deb13u1), `tzdata` (2026e to 2026f) and `zlib1g` (1:1.3.dfsg+really1.3.1-1+b1 to
+  1:1.3.dfsg+really1.3.1-1+deb13u1) differ from 0.31.0's (`debian:trixie@sha256:2dc419c6…`), on
+  amd64 and arm64. (#108, #151)
 - **The tests from source check signatures with `sig.c`, not with the openssl command.** The unit
   tests of signing, self update, dispatch and the EL8 stubs, and one test of
   `tests/e2e/test_el8.py`, ran `_fsbpyr`'s four functions on a stand-in in
@@ -318,11 +311,6 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   and one CPU core, and compared the bytes; the build environment is the user's to keep (owner,
   2026-11-28). What stays required and tested is that fsbpyr builds itself to the same bytes:
   stage 2 equals stage 3 (`test_self_hosting_reaches_a_fixed_point`, `make bootstrap`).
-- **The release is built with uv 0.13.7 (was 0.13.6) on the current Debian trixie image**
-  (`debian:trixie@sha256:9c6e3814…`). `tools/release/uv.version` and the Containerfile name uv
-  0.13.7 with the SHA-256 of its release tarball for x86-64 and aarch64, as uv publishes them and
-  GitHub records them. Of the image's packages only `apt` and `libapt-pkg7.0` (3.0.3 to 3.0.4)
-  and `tzdata` (2026e to 2026f) differ from the last one, on amd64 and arm64. (#108)
 - **The launcher's line coverage is gated: 90% of fsbpyr's C code, and no file below 85%.** The
   full suite's report was informational and saw only what the probes and fuzz harnesses built;
   with `FSBPYR_LLVM_COV_DIR` set, the sanitized test launcher is now instrumented too, so

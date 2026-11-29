@@ -50,7 +50,10 @@ and `llvm-cov` beside that clang.
    stage must pass `fsbpyr inspect --verify` (its digest is recomputed over the whole file),
    and stages 2 and 3 must be identical byte for byte: builds are reproducible, so a difference
    means fsbpyr does not build itself faithfully, and bootstrap stops there. Stage 3 is copied
-   to `dist/fsbpyr`.
+   to `dist/fsbpyr`. Of the bootstrap's bytes the project requires only this; that stage 1
+   equals stages 2 and 3, and that another machine with the same fsbpyr and uv builds the same
+   file, hold today and are checked, but are not required
+   ([Self-hosting](https://github.com/devitops-com/fsbpyr/wiki/Dev-Self-Hosting#why-stages-2-and-3-must-be-the-same-bytes)).
 4. It runs `make install`.
 
 On Debian trixie all four steps run on the host. On any other host steps 1 to 3 run in a
