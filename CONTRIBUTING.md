@@ -195,11 +195,12 @@ The tiers, from fastest to most complete:
   ends: passed or FAILED, its seconds and pytest's summary line. On 24 cores the four took 904 s
   one after the other; two side by side took 290 s for the pair, four 482 s with the cores full
   (owner, 2026-11-28); three at a time are not measured.
-- `make test-corpus`: the corpus (`tests/corpus`: 65 applications, each built and compared with
+- `make test-corpus`: the corpus (`tests/corpus`: 66 applications, each built and compared with
   its venv), on the default Python only (another `PYTHON=3.X` stops it), in 8 processes. It
-  needs the network (gigabytes of wheels on a first run, kept in uv's cache) and up to a few
-  gigabytes of temporary space per app, and runs every app contained; about 4 minutes on 24
-  cores once the wheels are cached.
+  needs the network (gigabytes of wheels on a first run, kept in uv's cache), a C compiler
+  (`cc`) and the C library's headers (gcc and libc6-dev on Debian), with which the `regex` app
+  compiles its extension from its sdist, and up to a few gigabytes of temporary space per app,
+  and runs every app contained; about 4 minutes on 24 cores once the wheels are cached.
 - `make test-container`: everything but `tests/e2e/test_portability.py` and the corpus in the
   Containerfile's `test` stage, a Debian trixie container where `tools/test-setup.sh` has added
   those things and the suite runs as the user `tester`. It needs only podman, make and uv on

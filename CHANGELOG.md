@@ -39,7 +39,8 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   tested, and the app runs the tests that come in that sdist (`regex/tests/test_regex.py`, 105
   of them) in the venv and in the executable. The corpus test now also fails unless the build
   records each package of an app's `sdists` as `built-from-sdist`, so a wheel from the index
-  packed in its place does not pass.
+  packed in its place does not pass. The full suite's corpus job installs gcc and libc6-dev to
+  compile it.
 
 ### Fixed
 - **`fsbpyr build` no longer warns that uv is not the one that built fsbpyr.** Every build with

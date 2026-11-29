@@ -405,11 +405,14 @@ jobs:
         - /:/runner-host
     timeout-minutes: 60
     steps:
+      # gcc and libc6-dev, a C compiler and the C library's headers: the corpus app `regex`
+      # compiles its C extension from its sdist on the build machine, in its venv and in its
+      # build (tests/corpus/regex). The suite job has them from tools/test-setup.sh.
       - name: Install the build prerequisites
         run: |
           apt-get update -q
           DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
-            ca-certificates curl git make clang-22 lld-22 zstd
+            ca-certificates curl git make clang-22 lld-22 zstd gcc libc6-dev
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
