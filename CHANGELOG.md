@@ -65,12 +65,14 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   `make test-container` held CPython 3.12.15 (python-build-standalone 20261021), 3.14.8
   (20261013) and 20261124's builds of 3.13.18, 3.14.10 and 3.15.2, and its suite ran on 3.12.15
   and on 20261124's builds of 3.13 to 3.15 until now. After a uv update every CPython is to be
-  upgraded (owner, 2026-12-08): both now run `uv python install --upgrade` on the minor versions
-  first (it accepts no patch version), then install what the run needs (the `.python-version`
-  pin, or a variant's 3.X), which the upgrade has just installed unless the pin names an older
-  patch release than the newest uv offers. With the Containerfile's uv 0.13.13 the newest are
+  upgraded (owner, 2026-12-08): `make test-container` now runs `uv python install --upgrade` on
+  3.12, 3.13, 3.14 and 3.15 first (it accepts no patch version), then installs the
+  `.python-version` pin; the podman build of `make bootstrap` upgrades only the minor version of
+  the Python it builds with first (the pin's, or a variant's 3.X), then installs the pin or the
+  variant's 3.X, which the upgrade has just installed in both unless the pin names an older patch
+  release than the newest uv offers. With the Containerfile's uv 0.13.13 the newest are
   3.12.16, 3.13.18, 3.14.10 and 3.15.2, python-build-standalone 20261201's builds. After a uv
-  update, a run whose volume lacks the newest build of one of those minor versions needs the
+  update, a run whose volume lacks the newest build of a minor version it upgrades needs the
   network, since the upgrade downloads it, and fails offline, where the plain install passed.
   Older patch releases on the volumes, such as 3.12.15 and 3.14.8, are not removed.
 - **The podman build of a variant no longer writes its environment into the checkout.**
