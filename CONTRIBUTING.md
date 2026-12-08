@@ -315,7 +315,8 @@ busybox util-linux coreutils podman uidmap passt` installs all of them but uv an
 - `git` (git) and `make` (make);
 - `uv` at the version `tools/release/uv.version` names (not packaged), with the Pythons 3.12 to
   3.15 it runs the tests on: `uv python install 3.12 3.13 3.14 3.15` (the tests never let uv
-  download one), with `--upgrade` the same builds `make test-container` uses;
+  download one); `uv python install --upgrade 3.12 3.13 3.14 3.15` moves them to the newest
+  builds that uv offers, with that uv the ones `make test-container` uses;
 - clang and lld 23 (not packaged), with LLVM's `llvm-profdata` and `llvm-cov` in the same
   directory (`test_launcher_coverage.py` reads its profiles with them; fsbpyr's LLVM 23 has
   both): the `make` targets put LLVM 23 first on PATH; run directly, put fsbpyr's own
