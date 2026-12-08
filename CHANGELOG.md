@@ -26,6 +26,11 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   still compresses with libzstd 1.6.0 (D15). An executable gets the new runtime when it is rebuilt
   with this fsbpyr. Every runtime id changes, so cached runtimes are built again, and this
   release's EL8 stubs are new ones. (#163)
+- **The release is built with uv 0.13.13 (was 0.13.10).** `tools/release/uv.version` and the
+  Containerfile name uv 0.13.13 with the SHA-256 of its release tarball for x86-64 and aarch64, as
+  uv publishes them and GitHub records them. The CPython 3.12 to 3.15 it installs are builds of
+  python-build-standalone 20261201, the runtime's release. The debian:trixie image pin is still
+  the one the registry serves. (#162)
 - **The corpus apps that depend on filelock have its current release, 4.3.3 (was 4.2.4)**:
   hf-datasets, lightning, torch, torchvision and transformers, through torch, huggingface-hub and
   datasets; fsbpyr itself does not depend on it. 30 of filelock's own advisories (published

@@ -1861,7 +1861,10 @@ compare jobs or the short asset names, later entries below and D42 apply.
     to 20261124's). It brings OpenSSL 3.5.10 and libffi 3.8.2 (the one version string in
     `libffi.a`, not confirmed); expat 2.11.0, SQLite 3.54.1, zlib 1.4, zstd 1.6.0 and libmpdec
     4.0.0 stay (each x86-64 interpreter; on aarch64 the version strings of the static libraries),
-    so libzstd, `backports.zstd` and the vendored `zstd.h` stay as they are (D15, D18).
+    so libzstd, `backports.zstd` and the vendored `zstd.h` stay as they are (D15, D18). The
+    release toolchain moves to uv 0.13.13, whose CPython 3.12 to 3.15 are builds of this PBS
+    release (issue #162); the trixie image stays `debian:trixie@sha256:3cda3ca4…`, which the
+    registry still serves.
 
   **Steps** (a target is done when, on its own runner, the full suite passes with that
   target's skip list, the three-stage bootstrap is byte-identical and an independent rebuild
