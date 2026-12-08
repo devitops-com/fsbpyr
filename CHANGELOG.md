@@ -10,6 +10,8 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-08
+
 ### Security
 - **The runtime is python-build-standalone 20261201's (was 20261124's): the same CPython 3.12.16,
   3.13.18, 3.14.10 and 3.15.2**, on x86-64 and aarch64; the archives of both targets are still LLVM
