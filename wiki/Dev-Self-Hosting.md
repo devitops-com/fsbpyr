@@ -57,7 +57,8 @@ stage to stage ([below](#what-the-release-path-checks)). Both kinds of runtime:
 `bash tools/bootstrap.sh --from-source` runs alone. On Debian trixie it runs on the host unless
 `FSBPYR_BOOTSTRAP=podman`; elsewhere steps 1 to 3 run in the `Containerfile`'s `build` stage, a
 Debian trixie podman container that installs the pinned Python at start, with the venv in
-`/opt/venv` and the caches on the volume `fsbpyr-cache`.
+`/opt/venv` and the caches on the volume `fsbpyr-cache`; each run first upgrades that Python's
+minor version there to the newest build uv offers.
 
 1. **Prerequisites.** uv on `PATH`; the Python `.python-version` pins (3.14.10), which uv finds
    and, on the host, never downloads; curl, zstd, tar and sha256sum to fetch LLVM's clang and lld

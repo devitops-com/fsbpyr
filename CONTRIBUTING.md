@@ -63,7 +63,8 @@ SHA-256; that uv installs the Python of `.python-version` there), on the checkou
 it; step 4 runs on the host. The container is IPv4-only (`--network pasta:-4`):
 on podman's default network, TLS handshakes from Python with GitHub's download host time out.
 The podman volume `fsbpyr-cache` keeps uv's cache, its Python, the runtime and clang and lld 23
-between runs. `FSBPYR_BOOTSTRAP=podman make bootstrap` uses the container on trixie too.
+between runs; each run first upgrades that Python's minor version there to the newest build uv
+offers. `FSBPYR_BOOTSTRAP=podman make bootstrap` uses the container on trixie too.
 
 **`make build`** builds the checkout with the installed fsbpyr (`~/.local/bin/fsbpyr`, else
 `fsbpyr` on `PATH`) into `dist/fsbpyr`; like every `fsbpyr build`, it runs the new executable
@@ -207,8 +208,9 @@ The tiers, from fastest to most complete:
   the host; uv's cache and Pythons and the runtime's pinned downloads (CPython and the
   sysroot's packages, `FSBPYR_TEST_DOWNLOADS`) stay in two podman volumes, so a second run does
   not fetch them again: the summary's "runtime downloads" section says `seeded` or `fetched`
-  for each. The stage has no podman, so it runs with `-m "not podman"`, which leaves out the
-  tests that map a second range of user ids with `podman unshare`; every other test runs.
+  for each. A run still upgrades uv's Pythons there when uv offers newer builds. The stage has
+  no podman, so it runs with `-m "not podman"`, which leaves out the tests that map a second
+  range of user ids with `podman unshare`; every other test runs.
   The container is `--privileged` (as in full-suite.yml, for `unshare --pid`; in a rootless
   podman that adds nothing on the host), has the Pythons 3.12 to 3.15 installed with uv and a
   `/var/tmp` tmpfs that allows exec and set-id bits. It copies the checkout (without `.venv` and
@@ -313,7 +315,7 @@ busybox util-linux coreutils podman uidmap passt` installs all of them but uv an
 - `git` (git) and `make` (make);
 - `uv` at the version `tools/release/uv.version` names (not packaged), with the Pythons 3.12 to
   3.15 it runs the tests on: `uv python install 3.12 3.13 3.14 3.15` (the tests never let uv
-  download one);
+  download one), with `--upgrade` the same builds `make test-container` uses;
 - clang and lld 23 (not packaged), with LLVM's `llvm-profdata` and `llvm-cov` in the same
   directory (`test_launcher_coverage.py` reads its profiles with them; fsbpyr's LLVM 23 has
   both): the `make` targets put LLVM 23 first on PATH; run directly, put fsbpyr's own

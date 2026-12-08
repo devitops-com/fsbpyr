@@ -208,8 +208,9 @@ test-fetch: ## Fill uv's cache with what the tests install (tools/test-fetch.sh;
 # The volume keeps uv's Pythons from run to run, and a plain `uv python install` is satisfied
 # by any installed build of a version: the newer builds and patch releases a uv update brings,
 # which the suite is to run on (owner, 2026-12-08), come only with `--upgrade`. That accepts
-# minor versions only, so the patch .python-version pins is installed after it; normally the
-# upgrade has just installed it.
+# minor versions only, so the patch .python-version pins is installed after it; the upgrade has
+# just installed it unless it is older than the newest patch release of its minor version that
+# uv offers.
 test-container: ## Run the whole suite but the portability tests and the corpus in a Debian trixie container (podman; PYTHON=3.X)
 	podman build --target test -t fsbpyr-test -f Containerfile .
 	podman run --rm --network pasta:-4 -v "$(CURDIR)":/checkout:ro,Z \
