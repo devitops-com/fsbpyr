@@ -88,6 +88,37 @@ differed by up to 188 KiB between the runs of 2026-11-08; none of it was traced 
 `hello`'s start, the integrity check and `inspect --verify` are within noise, and the build is
 faster in one run and slower in the other.
 
+### 0.33.0 against 0.32.0 (2026-12-08)
+
+0.32.0's released `fsbpyr-3.14-x86_64-linux-gnu` (its SHA-256 checked against that release's
+`SHA256SUMS`) and `dist/fsbpyr` built from 0.33.0's source at ff140df by `bash
+tools/bootstrap.sh --from-source` (its stage 3), before the release commit and the tag: it
+reports itself as `untagged-ff140dfe`, and the release's own executable will differ from it in
+the version it records. Two runs of 201 rounds:
+
+| Measure | 0.32.0 | 0.33.0 | Change |
+|---|---|---|---|
+| start of `hello`, p50 | 7.72, 7.73 ms | 7.86, 7.87 ms | +1.8, +1.8 % |
+| start of `hello`, p90 | 7.93, 7.95 ms | 8.00, 8.02 ms | +0.9, +0.9 % |
+| start of `native`, p50 | 25.20, 25.24 ms | 25.36, 25.37 ms | +0.6, +0.5 % |
+| start of `native`, p90 | 25.40, 25.47 ms | 25.59, 25.60 ms | +0.8, +0.5 % |
+| integrity check of `hello`, p50 | 1.65, 1.64 ms | 1.65, 1.64 ms | -0.1, +0.0 % |
+| peak RSS of `hello` | 14,808, 14,776 KiB | 14,784, 14,832 KiB | -0.2, +0.4 % |
+| peak RSS of `native` | 22,916, 22,832 KiB | 23,064, 23,104 KiB | +0.6, +1.2 % |
+| build of `hello`, p50 | 474.64, 487.79 ms | 473.55, 476.78 ms | -0.2, -2.3 % |
+| `inspect --verify` of itself, p50 | 127.52, 127.72 ms | 129.93, 126.17 ms | +1.9, -1.2 % |
+| size of fsbpyr | 29,493,284 bytes | 29,521,380 bytes | +0.1 % |
+| size of `hello`, of `native` | 27,838,724, 27,985,164 bytes | the same | = |
+| bare CPython, p50 (the same for both) | 5.50, 5.50 ms | 5.50, 5.50 ms | = |
+
+`hello` starts 0.14 ms later with 0.33.0 in both runs (p90: 0.07 ms) and `native` 0.13 to 0.16 ms
+later (p90: 0.13 to 0.19 ms), and peak RSS of `native` is higher in both runs, by 148 and 272 KiB,
+where one fsbpyr's own figure differed by up to 188 KiB between the runs of 2026-11-08; none of it
+was traced further (D37). fsbpyr is 28,096 bytes larger; `hello` and `native` are the same size.
+The integrity check, `hello`'s peak RSS and `inspect --verify` are within noise, and the build is
+faster in both runs, by 1.09 and 11.01 ms, where 0.32.0's own figure differed by 13.15 ms between
+the runs.
+
 ## Starting a no-op app
 
 The app's `main()` returns at once; on Python 3.14 the executable is 27.8 MB (0.24.0 and 0.25.0:
