@@ -10,6 +10,81 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
 
 ## [Unreleased]
 
+### Security
+- **The runtime is python-build-standalone 20261201's (was 20261124's): the same CPython 3.12.16,
+  3.13.18, 3.14.10 and 3.15.2**, on x86-64 and aarch64; the archives of both targets are still LLVM
+  23.1.3 bitcode (their PYTHON.json, on x86-64 byte-identical to 20261124's). It brings OpenSSL
+  3.5.10 (was 3.5.9) and libffi 3.8.2 (was 3.8.1; the one version string in `libffi.a`, not
+  confirmed as libffi's); expat 2.11.0, SQLite 3.54.1, zlib 1.4, zstd 1.6.0 and libmpdec 4.0.0 are
+  unchanged (read from each x86-64 interpreter, zstd from the 3.14 and 3.15 ones and from
+  `libzstd.a` for 3.12 and 3.13; the aarch64 interpreters were not run, the version strings in
+  their static libraries are the same). The fixes that come with it, as upstream names them: in
+  OpenSSL CVE-2026-35190, CVE-2026-84785, CVE-2026-84786, CVE-2026-88822, CVE-2026-88823,
+  CVE-2026-95691, CVE-2026-95692, CVE-2026-107493, CVE-2026-107494, CVE-2026-107496,
+  CVE-2026-120666, CVE-2026-121482 and CVE-2026-124709, the most severe of them Low (its release
+  notes); in libffi 17 security fixes, named by GHSA id only. zstd is unchanged, so every fsbpyr
+  still compresses with libzstd 1.6.0 (D15). An executable gets the new runtime when it is rebuilt
+  with this fsbpyr. Every runtime id changes, so cached runtimes are built again, and this
+  release's EL8 stubs are new ones. (#163)
+
+### Changed
+- **fsbpyr's own executable embeds packaging 26.4 (was 26.3)**, with which fsbpyr reads
+  requirements, markers, version specifiers and wheel file names. As its release notes say, 26.4
+  drops Python 3.9, adds API, parses more strictly (it rejects whitespace in a requirement's URL,
+  an empty `===` version and a line break in a wheel's build tag, and raises `InvalidMarker` for
+  markers nested more than 200 levels deep) and parses versions, specifiers, markers and
+  requirements faster. Its notes and GitHub's advisory database name no security fix. (#160)
+- **The release is built with uv 0.13.13 (was 0.13.10).** `tools/release/uv.version` and the
+  Containerfile name uv 0.13.13 with the SHA-256 of its release tarball for x86-64 and aarch64, as
+  uv publishes them and GitHub records them. The CPython 3.12 to 3.15 it installs are builds of
+  python-build-standalone 20261201, the runtime's release. The debian:trixie image pin is still
+  the one the registry serves. (#162)
+- **The corpus apps that depend on filelock have its current release, 4.3.3 (was 4.2.4)**:
+  hf-datasets, lightning, torch, torchvision and transformers, through torch, huggingface-hub and
+  datasets; fsbpyr itself does not depend on it. 30 of filelock's own advisories (published
+  2026-11-18 and 2026-11-22, in GitHub's advisory database since 2026-12-04; 25 low, 5 medium)
+  affect 4.2.4: 4.3.0 is the first fixed version of 29 of them and 4.2.12 of the other. GitHub's
+  database lists none for 4.3.3 (released 2026-12-04). (#164)
+- **The `hdf5` corpus app no longer uses PyTables, which has no release that fixes
+  GHSA-3r7g-mq96-7hhc (CVE-2026-134019, critical; Dependabot alert 21)**: PyTables unpickles
+  HDF5 attributes when it reads them. Every release up to the newest, 3.11.1, is affected, and
+  the fix is only on PyTables' main branch so far. The app only ever read a file it had just
+  written, and fsbpyr itself does not depend on PyTables. The app keeps h5py and netCDF4 (with
+  cftime and numpy) and now calls py-cpuinfo itself, which PyTables called before: its
+  `get_cpu_info()` runs `sys.executable <its cpuinfo.py> --json`, so a helper interpreter
+  (`interpreter-reexec = true`) is still run end to end. A library loaded by bare name with
+  ctypes and found among the bundled libraries (PyTables' `libblosc2.so`) has no corpus app
+  until PyTables 3.12.0 is on PyPI; the `cext` fixture and unit tests still cover it. The app's
+  lock drops PyTables and the 22 packages only it needed (blosc2, numexpr and pydantic among them).
+
+### Fixed
+- **`make test-container` and the podman build of `make bootstrap` upgrade the Pythons on their
+  volumes.** Both installed them with a plain `uv python install`, which any installed build of a
+  version satisfies, and the volumes keep them from run to run (`fsbpyr-test-cache` and
+  `fsbpyr-cache`), so a newer uv's builds and patch releases never reached them: the volume of
+  `make test-container` held CPython 3.12.15 (python-build-standalone 20261021), 3.14.8
+  (20261013) and 20261124's builds of 3.13.18, 3.14.10 and 3.15.2, and its suite ran on 3.12.15
+  and on 20261124's builds of 3.13 to 3.15 until now. After a uv update every CPython is to be
+  upgraded (owner, 2026-12-08): both now run `uv python install --upgrade` on the minor versions
+  first (it accepts no patch version), then install what the run needs (the `.python-version`
+  pin, or a variant's 3.X), which the upgrade has just installed unless the pin names an older
+  patch release than the newest uv offers. With the Containerfile's uv 0.13.13 the newest are
+  3.12.16, 3.13.18, 3.14.10 and 3.15.2, python-build-standalone 20261201's builds. After a uv
+  update, a run whose volume lacks the newest build of one of those minor versions needs the
+  network, since the upgrade downloads it, and fails offline, where the plain install passed.
+  Older patch releases on the volumes, such as 3.12.15 and 3.14.8, are not removed.
+- **The podman build of a variant no longer writes its environment into the checkout.**
+  `make bootstrap PYTHON=3.X` (`tools/bootstrap.sh --python 3.X`) with `FSBPYR_BOOTSTRAP=podman`
+  or off Debian trixie made the variant's environment `.venv-3.X` in the checkout the container
+  mounts, whose `bin/python` and `pyvenv.cfg` named the container's Python under `/root`. On the
+  host, uv then stopped with `Failed to query Python interpreter` (`failed to canonicalize path
+  .venv-3.X/bin/python: Permission denied`) instead of making the environment again, and so did
+  `make test PYTHON=3.X` and `make test-pythons`. This was so since the variants came, in 0.21.0
+  (commit d6a638f). In the container the variant's environment is now `/opt/venv-3.X`, beside
+  the default's `/opt/venv`; on the host it is still `.venv-3.X`. A checkout where an earlier
+  podman build left such a `.venv-3.X` needs it removed once (`rm -rf .venv-3.X` in the
+  checkout); the bootstrap does not remove it.
+
 ## [0.32.0] - 2026-11-29
 
 ### Added

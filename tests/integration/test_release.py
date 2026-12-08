@@ -1807,6 +1807,53 @@ def test_bootstrap_python_takes_a_minor_version(tmp_path: Path) -> None:
     assert result.stderr == "usage: bootstrap.sh --python X.Y (3.12 to 3.15)\n"
 
 
+# A uv that logs the project environment of each call and stops the bootstrap at its first sync.
+FAKE_UV_STOPS_AT_SYNC = """\
+echo "${UV_PROJECT_ENVIRONMENT-unset} uv $*" >> "$FAKE_UV_LOG"
+[ "$1" != sync ]
+"""
+
+
+@pytest.mark.parametrize(
+    ("given", "variant"),
+    [
+        ("/opt/venv", "/opt/venv-3.12"),  # the podman image's: the checkout is the host's
+        (None, ".venv-3.12"),  # bash tools/bootstrap.sh --python 3.12 on the host
+        (".venv-3.12", ".venv-3.12"),  # as make bootstrap PYTHON=3.12 exports it
+        ("", ".venv-3.12"),  # as the Containerfile's test stage unsets it
+    ],
+)
+def test_bootstrap_python_puts_a_variants_environment_beside_the_defaults(
+    tmp_path: Path, given: str | None, variant: str
+) -> None:
+    write_program(tmp_path / "bin/uv", FAKE_UV_STOPS_AT_SYNC)
+    env = {
+        "PATH": f"{tmp_path / 'bin'}:{SYSTEM_PATH}",
+        "FAKE_UV_LOG": str(tmp_path / "uv.log"),
+        "FSBPYR_LLVM23": "0",
+    }
+    if given is not None:
+        env["UV_PROJECT_ENVIRONMENT"] = given
+
+    # As in_podman runs it in the container, and the host runs it on Debian trixie.
+    result = run_script(["bash", str(BOOTSTRAP_SH), "--from-source", "--python", "3.12"], env)
+    calls = (tmp_path / "uv.log").read_text(encoding="utf-8").splitlines()
+
+    assert result.returncode == 1  # stopped by the fake uv's sync
+    assert calls == [f"{variant} uv python find 3.12", f"{variant} uv sync --python 3.12 --locked"]
+
+
+def test_bootstrap_keys_a_variants_environment_on_the_one_the_podman_image_sets() -> None:
+    containerfile = (ROOT / "Containerfile").read_text(encoding="utf-8")
+    build_stage = containerfile.split(" AS build\n", 1)[1].split("\nFROM build AS test\n", 1)[0]
+    image = re.findall(r"\bUV_PROJECT_ENVIRONMENT=(\S+)", build_stage)
+    keyed = re.findall(r'"\$\{UV_PROJECT_ENVIRONMENT:-\}" = (\S+) \]',
+                       BOOTSTRAP_SH.read_text(encoding="utf-8"))  # fmt: skip
+
+    assert image == ["/opt/venv"]  # outside the checkout, which is mounted at /src
+    assert keyed == image
+
+
 def test_make_runs_on_the_python_given_on_its_command_line_only() -> None:
     make = requires.tool("make")
     env = {"PATH": SYSTEM_PATH, "HOME": "/nonexistent"}

@@ -53,11 +53,12 @@ stage to stage ([below](#what-the-release-path-checks)). Both kinds of runtime:
 ([Verifying a release](../CONTRIBUTING.md#verifying-a-release)), runs the four steps of
 [`tools/bootstrap.sh`](../tools/bootstrap.sh), numbered in its header and
 [CONTRIBUTING.md](../CONTRIBUTING.md#building-from-source); `from_source`
-([lines 165 to 198](../tools/bootstrap.sh#L165-L198)) is steps 1 to 3, which
+([lines 173 to 206](../tools/bootstrap.sh#L173-L206)) is steps 1 to 3, which
 `bash tools/bootstrap.sh --from-source` runs alone. On Debian trixie it runs on the host unless
 `FSBPYR_BOOTSTRAP=podman`; elsewhere steps 1 to 3 run in the `Containerfile`'s `build` stage, a
 Debian trixie podman container that installs the pinned Python at start, with the venv in
-`/opt/venv` and the caches on the volume `fsbpyr-cache`.
+`/opt/venv` and the caches on the volume `fsbpyr-cache`; each run first upgrades that Python's
+minor version there to the newest build uv offers.
 
 1. **Prerequisites.** uv on `PATH`; the Python `.python-version` pins (3.14.10), which uv finds
    and, on the host, never downloads; curl, zstd, tar and sha256sum to fetch LLVM's clang and lld
@@ -83,8 +84,9 @@ Debian trixie podman container that installs the pinned Python at start, with th
    digests; otherwise stage 3 becomes `dist/fsbpyr`.
 4. **`make install`** puts `dist/fsbpyr`, its man page and shell completions under `PREFIX`.
 
-`make bootstrap PYTHON=3.12` runs steps 1 to 3 for that Python's variant, in `.venv-3.12` and
-into `dist/stage1-3.12` to `dist/stage3-3.12` and `dist/fsbpyr-3.12`, and installs nothing.
+`make bootstrap PYTHON=3.12` runs steps 1 to 3 for that Python's variant, in `.venv-3.12` (in
+the podman container `/opt/venv-3.12`) and into `dist/stage1-3.12` to `dist/stage3-3.12` and
+`dist/fsbpyr-3.12`, and installs nothing.
 
 No earlier fsbpyr is needed, because fsbpyr is written in Python: stage 1 is built by fsbpyr's
 own source, run by a Python interpreter (`uv run --locked fsbpyr build`). A compiler written in

@@ -7,7 +7,8 @@
 #     bash tools/bootstrap.sh --uv          only the check for uv (what `make build` needs)
 #     bash tools/bootstrap.sh --llvm23      only the fetch of clang/lld 23, printing its clang
 #     bash tools/bootstrap.sh --python 3.12 the variant for another Python (3.12 to 3.15):
-#                                           steps 1-3 only, in .venv-3.12, into dist/stage1-3.12
+#                                           steps 1-3 only, in .venv-3.12 (in the podman
+#                                           image /opt/venv-3.12), into dist/stage1-3.12
 #                                           ... and dist/fsbpyr-3.12; no install (Phase 9)
 #
 # Nothing here installs or updates a tool on the host: a missing one is named, and installing
@@ -29,7 +30,7 @@
 # a verifier sets the uv a release records) makes the check for uv fail unless uv on PATH is
 # exactly that version. Without it any uv is accepted: user builds keep the user's own uv (D26).
 # The runtime is linked with clang/lld 23: the pinned python-build-standalone release
-# (src/fsbpyr/runtime/pins.py, 20261124) has LLVM 23 bitcode objects, and Debian trixie ships
+# (src/fsbpyr/runtime/pins.py, 20261201) has LLVM 23 bitcode objects, and Debian trixie ships
 # clang/lld 22 only (SEC-4). The toolchain is LLVM's release tarball for the host's
 # architecture that tools/release/llvm23 names (version, then the sha256 of the x86-64 and of
 # the aarch64 tarball); it is downloaded once into fsbpyr's cache,
@@ -47,8 +48,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 # --python X.Y bootstraps that Python's variant: its own locked environment, runtime and stage
-# directories, so it never disturbs the default's .venv and dist/stage*. Without it nothing
-# below changes.
+# directories, so it never disturbs the default's environment and dist/stage*. Without it
+# nothing below changes. The variant's environment is .venv-X.Y in the checkout, except in the
+# podman image, whose Containerfile puts the default's outside the checkout it mounts, at
+# /opt/venv: there it is /opt/venv-X.Y. A .venv-X.Y made in the container would be the host's,
+# with a Python under the container's /root, which the host cannot read.
 PYTHON_VARIANT=""
 SUFFIX=""
 ARGS=()
@@ -65,7 +69,11 @@ while [ $# -gt 0 ]; do
 done
 set -- ${ARGS[@]+"${ARGS[@]}"}
 if [ -n "$PYTHON_VARIANT" ]; then
-    export UV_PROJECT_ENVIRONMENT=".venv$SUFFIX"
+    if [ "${UV_PROJECT_ENVIRONMENT:-}" = /opt/venv ]; then
+        export UV_PROJECT_ENVIRONMENT="/opt/venv$SUFFIX"
+    else
+        export UV_PROJECT_ENVIRONMENT=".venv$SUFFIX"
+    fi
 fi
 
 IMAGE="${FSBPYR_BOOTSTRAP_IMAGE:-fsbpyr-build}"
@@ -207,9 +215,14 @@ in_podman() {
     # download host time out; on pasta's IPv4-only network they complete.
     podman build --target build -t "$IMAGE" -f Containerfile .
     # The container is its own environment: uv installs the pinned Python there, on the volume.
+    # The volume keeps it from run to run, and a plain `uv python install` is satisfied by any
+    # installed build of a version: the newer builds and patch releases a uv update brings
+    # (owner, 2026-12-08) come only with `--upgrade`. That accepts minor versions only, so the
+    # X.Y of "$1" is upgraded first and "$1" itself (X.Y.Z, or a variant's X.Y) installed after.
     podman run --rm --network pasta:-4 -e FSBPYR_LLVM23 \
         -v "$ROOT":/src:Z -v "$VOLUME":/root/.cache "$IMAGE" \
-        bash -c 'uv python install "$1" && shift && bash tools/bootstrap.sh "$@"' \
+        bash -c 'uv python install --upgrade "$(cut -d. -f1,2 <<<"$1")" && uv python install "$1" \
+            && shift && bash tools/bootstrap.sh "$@"' \
         bash "${PYTHON_VARIANT:-$(cat .python-version)}" --from-source \
         ${PYTHON_VARIANT:+--python "$PYTHON_VARIANT"}
 }

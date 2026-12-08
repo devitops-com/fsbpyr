@@ -1,13 +1,14 @@
-"""h5py, PyTables (blosc2 found through ctypes) and netCDF4 with cftime: native I/O libraries."""
+"""h5py and netCDF4 with cftime: native I/O libraries; py-cpuinfo, which asks a helper
+interpreter (sys.executable) for the CPU's details."""
 
 import tempfile
 from pathlib import Path
 
 import cftime
+import cpuinfo
 import h5py
 import netCDF4
 import numpy as np
-import tables
 
 
 def with_h5py(directory: Path) -> None:
@@ -23,22 +24,6 @@ def with_h5py(directory: Path) -> None:
               file["gzip"].attrs["units"])
         print("h5py sums", float(file["gzip"][:].sum()), float(file["lzf"][2:4].sum()),
               int(file["meta"].attrs["version"]))
-
-
-class Row(tables.IsDescription):
-    ident = tables.Int32Col()
-    value = tables.Float64Col()
-
-
-def with_pytables(directory: Path) -> None:
-    filters = tables.Filters(complevel=5, complib="blosc2:zstd")
-    with tables.open_file(directory / "t.h5", "w", filters=filters) as file:
-        table = file.create_table("/", "rows", Row)
-        table.append([(i, i * 0.5) for i in range(500)])
-        table.flush()
-    with tables.open_file(directory / "t.h5") as file:
-        table = file.root.rows
-        print("pytables", table.nrows, table.filters.complib, float(table.col("value").sum()))
 
 
 def with_netcdf(directory: Path) -> None:
@@ -58,9 +43,16 @@ def with_netcdf(directory: Path) -> None:
         print("netcdf sum", float(dataset["field"][:].sum()))
 
 
+def with_cpuinfo() -> None:
+    # runs `sys.executable <its cpuinfo.py> --json` and reads its output; {} if that child fails.
+    # Only what two runs on one machine agree on: no frequencies, flags or caches.
+    info = cpuinfo.get_cpu_info()
+    print("cpuinfo", info.get("cpuinfo_version_string"), info.get("bits"), info.get("arch"))
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory() as name:
         directory = Path(name)
         with_h5py(directory)
-        with_pytables(directory)
         with_netcdf(directory)
+    with_cpuinfo()

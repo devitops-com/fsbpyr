@@ -52,7 +52,7 @@ in a venv**.
 - **Targets:** Linux x86-64 and aarch64 with glibc 2.34 or newer, or glibc 2.28 (EL8) for an
   app built with `--glibc 2.28`. Each fsbpyr builds for its own platform; no cross builds.
   musl, macOS and aarch64 kernels with 16K pages are not supported.
-- **Python:** CPython 3.12.16, 3.13.18, 3.14.10 and 3.15.2 (python-build-standalone 20261124),
+- **Python:** CPython 3.12.16, 3.13.18, 3.14.10 and 3.15.2 (python-build-standalone 20261201),
   one fsbpyr executable per version; 3.14 is the default. Free-threaded CPython is refused.
 - **Apps:** anything uv can install that has an entry point, and the inputs
   [below](#by-how-the-code-is-kept). Some packages need [settings](User-Settings.md). A file
@@ -93,7 +93,7 @@ Rows that name no setting need none.
 | reads data files next to its `__file__` | `flask-jinja`, `django`, `sklearn`, `astropy`, `pint`, `statsmodels`, `optuna`, `materials`, `pyscf`, `geo`, `nlp`, `vision`, `transformers`, `lightning` | `fs-packages` |
 | reads its data through `importlib.resources` | `validation` | served from the payload |
 | uses packages known to need their files on disk | `matplotlib`, `cloud`, `torch`; also babel, certifi, litellm | built-in `fs-packages` |
-| loads native libraries with ctypes, by path or by name | `boosting`, `pyscf`, `hdf5` (by bare name), `geo`, `casadi`, `openmm` | `fs-packages` for loading by path; a bare name finds the bundled library |
+| loads native libraries with ctypes, by path or by name | `boosting`, `pyscf`, `geo`, `casadi`, `openmm`; `cext` in the fixtures (by bare name) | `fs-packages` for loading by path; a bare name finds the bundled library |
 | needs system libraries no wheel bundles | `boosting`, `numba`, `casadi` | `allow-system-libs`; the target must provide them |
 | starts worker processes with `multiprocessing` or `fork` | `torch`, `hf-datasets`, `xarray`, `gunicorn` | recognises the children |
 | starts helper interpreters as `sys.executable -m/-c/<script>` | `sklearn`, `jupyter`, `hdf5` | `interpreter-reexec = true` |

@@ -63,7 +63,14 @@ its first import, so that code reading files next to its `__file__` finds real f
   the build information (`system.may_load`), with no warning. The scripts of an app of scripts
   are scanned in every build, and each read is warned about, `file:line` (`_hint_script_reads`).
 - `ctypes.CDLL` of a bare file name the system cannot load finds the app's bundled library of
-  that name (`bundled_library`; PyTables' `libblosc2.so` in the `hdf5` app below).
+  that name (`bundled_library`; PyTables' `libblosc2.so`). The `hdf5` app below leaves
+  PyTables out until its 3.12.0 is on PyPI (GHSA-3r7g-mq96-7hhc), so meanwhile no corpus app
+  covers this: the `cext` fixture's `--ctypes` in
+  [`tests/e2e/test_build.py`](../tests/e2e/test_build.py) loads its own extension by bare name
+  from a built app, and the unit tests in
+  [`test_native.py`](../tests/unit/boot/test_native.py) and
+  [`test_fixups.py`](../tests/unit/boot/test_fixups.py) cover the rest, the choice among
+  several bundled copies of one name (PyTables' and blosc2's) included.
 
 ### Scripts and the files beside the executable
 
@@ -310,7 +317,7 @@ a comment of its `pyproject.toml`.
 | `pyomo` | plugins loaded by name, the HiGHS interface | none |
 | `casadi` | IPOPT, CVODES and qpOASES plugins `dlopen`ed by name from casadi's directory | `allow-system-libs` (12 libraries of commercial solvers and MATLAB that its plugins link and the app never loads), `fs-packages = ["casadi"]` |
 | `statsmodels` | the formula API (patsy), bundled datasets (`statsmodels.api` imports `from .__init__ import test`: `pkg.__init__` is a module of its own, as in a venv) | `fs-packages = ["statsmodels"]` |
-| `hdf5` | h5py, PyTables with blosc2 (loaded by bare name with ctypes, found among the bundled libraries) and netCDF4; py-cpuinfo running its `cpuinfo.py` as `sys.executable <script>` | `interpreter-reexec = true` |
+| `hdf5` | h5py and netCDF4; py-cpuinfo running its `cpuinfo.py` as `sys.executable <script>`; PyTables, whose `libblosc2.so` is loaded by bare name with ctypes ([fs-packages](#fs-packages)), left out until its 3.12.0 is on PyPI (GHSA-3r7g-mq96-7hhc) | `interpreter-reexec = true` |
 | `xarray` | xarray backends and chunk managers through entry points, dask, zarr, `dask.distributed` worker processes | `fs-packages = ["dask", "distributed"]` |
 | `geo` | shapely, pyproj's PROJ database, geopandas and pyogrio's GDAL data, rtree's libspatialindex (ctypes) | `fs-packages = ["pyproj", "pyogrio"]` |
 | `dataframes` | polars, pyarrow and duckdb exchanging Arrow data, Parquet | none |

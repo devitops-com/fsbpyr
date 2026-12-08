@@ -209,34 +209,34 @@ def test_pin_lookup() -> None:
     ("triple", "python", "version", "sha256"),
     [
         ("x86_64", "3.12", "3.12.16",
-         "1962e693cb4a5ecbb004e6606cf0d196baa19672f6814586a366faeb8f2fd56c"),
+         "43ff94f45a5a4389e2ca457f39dfca384005cc212e502f854bee7e349c8eccd2"),
         ("x86_64", "3.13", "3.13.18",
-         "ad4ec6c5d6ae9edf5675cb7a86c53b2db6471f258734e2181a2c110e01ba6f44"),
+         "8c200ab9c362f1644fbe385b64dff5f77afb73626c3e549071dd7e9d4d956c75"),
         ("x86_64", "3.14", "3.14.10",
-         "6ee461e34de6ec73f7fa4a0b462a8600bd80d355a938dfa82feb9ddc3221ed02"),
+         "a302dcf98d9950dafdc2e724040f683957d776666d0a915e510b49d3809c607e"),
         ("x86_64", "3.15", "3.15.2",
-         "7ede0d77fbbf8fcffa746dbb5fbdf4442f42bccb944473023a4fe2ba49763f3b"),
+         "f4037fd88a423b1dd731dee22a2a0a1850692b9ddc8467da50df0faf96fd2c8f"),
         ("aarch64", "3.12", "3.12.16",
-         "a2920b30ca06d4bcbb6257c81f9f7e0c5eb971b3fc86a64c86bfd70b230380ff"),
+         "2fef748289705ade57e1ed3fb7a6c5850703e8b172e4926a1f758b68ca78c44f"),
         ("aarch64", "3.13", "3.13.18",
-         "233e6ab00c3a62459421974312311891ae2528ad9a4c133210d09c5acf70c5b0"),
+         "5985b636f75bb1901faaba2bf31642df79590bdd1054c6eaaccdaa4a64dec0b5"),
         ("aarch64", "3.14", "3.14.10",
-         "05c486da76438da28395caa2318c16bc978de7b0cdb0d2ad84846be69881a9aa"),
+         "ccd5f955a345ccb2071efc7bd25cffbca023128940743c111c7a2f91c1a549a8"),
         ("aarch64", "3.15", "3.15.2",
-         "0b3c843c9784a61df5d4dc0cb5bc011b2438482c82ee217c0832bebc10d33301"),
+         "206d9bfb31f2563954c3144ffd421ec907adf6f05f00af1ebccb02e3c9e406ed"),
     ],
 )  # fmt: skip
-def test_every_version_is_pinned_to_release_20261124(
+def test_every_version_is_pinned_to_release_20261201(
     triple: str, python: str, version: str, sha256: str
 ) -> None:
     pin = pin_for(python, f"{triple}-unknown-linux-gnu")
 
     assert (pin.version, pin.release, pin.flavor, pin.sha256) == (
-        version, "20261124", "pgo+lto-full", sha256,
+        version, "20261201", "pgo+lto-full", sha256,
     )  # fmt: skip
     assert pin.url == (
-        "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/"
-        f"cpython-{version}%2B20261124-{triple}-unknown-linux-gnu-pgo%2Blto-full.tar.zst"
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/"
+        f"cpython-{version}%2B20261201-{triple}-unknown-linux-gnu-pgo%2Blto-full.tar.zst"
     )
 
 
