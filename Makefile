@@ -205,6 +205,11 @@ test-fetch: ## Fill uv's cache with what the tests install (tools/test-fetch.sh;
 # set-id bits (podman's default is nosuid): a symlink target of 4,000 bytes (test_cache_root.py)
 # fails on the container's overlay file system with "File name too long", the set-id tests
 # need the bits, and the builds are big.
+# The volume keeps uv's Pythons from run to run, and a plain `uv python install` is satisfied
+# by any installed build of a version: the newer builds and patch releases a uv update brings,
+# which the suite is to run on (owner, 2026-12-08), come only with `--upgrade`. That accepts
+# minor versions only, so the patch .python-version pins is installed after it; normally the
+# upgrade has just installed it.
 test-container: ## Run the whole suite but the portability tests and the corpus in a Debian trixie container (podman; PYTHON=3.X)
 	podman build --target test -t fsbpyr-test -f Containerfile .
 	podman run --rm --network pasta:-4 -v "$(CURDIR)":/checkout:ro,Z \
@@ -212,7 +217,8 @@ test-container: ## Run the whole suite but the portability tests and the corpus 
 		--privileged --pids-limit 8192 --tmpfs /var/tmp:mode=1777,exec,suid -e TMPDIR=/var/tmp \
 		-e FSBPYR_TEST_DOWNLOADS=/home/tester/downloads \
 		fsbpyr-test bash -c 'tar -C /checkout --exclude="./.venv*" --exclude=./dist -cf - . | tar -xf - \
-			&& uv python install "$$(cat .python-version)" 3.12 3.13 3.14 3.15 \
+			&& uv python install --upgrade 3.12 3.13 3.14 3.15 \
+			&& uv python install "$$(cat .python-version)" \
 			&& clang23="$$(bash tools/bootstrap.sh --llvm23)" && export PATH="$${clang23%/*}:$$PATH" \
 			&& $(UVRUN) pytest -n $(JOBS) --dist loadfile -m "not podman" \
 				--ignore=tests/e2e/test_portability.py --ignore=tests/e2e/test_corpus.py'

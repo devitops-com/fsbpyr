@@ -207,9 +207,14 @@ in_podman() {
     # download host time out; on pasta's IPv4-only network they complete.
     podman build --target build -t "$IMAGE" -f Containerfile .
     # The container is its own environment: uv installs the pinned Python there, on the volume.
+    # The volume keeps it from run to run, and a plain `uv python install` is satisfied by any
+    # installed build of a version: the newer builds and patch releases a uv update brings
+    # (owner, 2026-12-08) come only with `--upgrade`. That accepts minor versions only, so the
+    # X.Y of "$1" is upgraded first and "$1" itself (X.Y.Z, or a variant's X.Y) installed after.
     podman run --rm --network pasta:-4 -e FSBPYR_LLVM23 \
         -v "$ROOT":/src:Z -v "$VOLUME":/root/.cache "$IMAGE" \
-        bash -c 'uv python install "$1" && shift && bash tools/bootstrap.sh "$@"' \
+        bash -c 'uv python install --upgrade "$(cut -d. -f1,2 <<<"$1")" && uv python install "$1" \
+            && shift && bash tools/bootstrap.sh "$@"' \
         bash "${PYTHON_VARIANT:-$(cat .python-version)}" --from-source \
         ${PYTHON_VARIANT:+--python "$PYTHON_VARIANT"}
 }

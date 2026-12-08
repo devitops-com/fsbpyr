@@ -46,6 +46,19 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   affect 4.2.4: 4.3.0 is the first fixed version of 29 of them and 4.2.12 of the other. GitHub's
   database lists none for 4.3.3 (released 2026-12-04). (#164)
 
+### Fixed
+- **`make test-container` and the podman build of `make bootstrap` upgrade the Pythons on their
+  volumes.** Both installed them with a plain `uv python install`, which any installed build of a
+  version satisfies, and the volumes keep them from run to run (`fsbpyr-test-cache` and
+  `fsbpyr-cache`), so a newer uv's builds and patch releases never reached them: the container
+  suite ran on CPython 3.12.15 (python-build-standalone 20261021) and on 20261124's builds of
+  3.13 to 3.15 until now. After a uv update every CPython is to be upgraded (owner, 2026-12-08):
+  both now run `uv python install --upgrade` on the minor versions first (it accepts no patch
+  version), then install the patch `.python-version` pins, which the upgrade has normally just
+  installed. With the Containerfile's uv 0.13.13 these are 3.12.16, 3.13.18, 3.14.10 and 3.15.2,
+  python-build-standalone 20261201's builds. Older patch releases on the volumes, such as 3.12.15,
+  are not removed.
+
 ## [0.32.0] - 2026-11-29
 
 ### Added
