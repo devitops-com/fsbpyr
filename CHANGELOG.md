@@ -10,6 +10,14 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
 
 ## [Unreleased]
 
+### Changed
+- **The corpus apps that depend on filelock have its current release, 4.3.3 (was 4.2.4)**:
+  hf-datasets, lightning, torch, torchvision and transformers, through torch, huggingface-hub and
+  datasets; fsbpyr itself does not depend on it. 30 of filelock's own advisories (published
+  2026-11-18 and 2026-11-22, in GitHub's advisory database since 2026-12-04; 25 low, 5 medium)
+  affect 4.2.4: 4.3.0 is the first fixed version of 29 of them and 4.2.12 of the other. GitHub's
+  database lists none for 4.3.3 (released 2026-12-04). (#164)
+
 ## [0.32.0] - 2026-11-29
 
 ### Added
