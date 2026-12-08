@@ -11,6 +11,21 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
 ## [Unreleased]
 
 ### Changed
+- **The runtime is python-build-standalone 20261201's (was 20261124's): the same CPython 3.12.16,
+  3.13.18, 3.14.10 and 3.15.2**, on x86-64 and aarch64; the archives of both targets are still LLVM
+  23.1.3 bitcode (their PYTHON.json, on x86-64 byte-identical to 20261124's). It brings OpenSSL
+  3.5.10 (was 3.5.9) and libffi 3.8.2 (was 3.8.1; the one version string in `libffi.a`, not
+  confirmed as libffi's); expat 2.11.0, SQLite 3.54.1, zlib 1.4, zstd 1.6.0 and libmpdec 4.0.0 are
+  unchanged (read from each x86-64 interpreter, zstd from the 3.14 and 3.15 ones and from
+  `libzstd.a` for 3.12 and 3.13; the aarch64 interpreters were not run, the version strings in
+  their static libraries are the same). The fixes that come with it, as upstream names them: in
+  OpenSSL CVE-2026-35190, CVE-2026-84785, CVE-2026-84786, CVE-2026-88822, CVE-2026-88823,
+  CVE-2026-95691, CVE-2026-95692, CVE-2026-107493, CVE-2026-107494, CVE-2026-107496,
+  CVE-2026-120666, CVE-2026-121482 and CVE-2026-124709, the most severe of them Low (its release
+  notes); in libffi 17 security fixes, named by GHSA id only. zstd is unchanged, so every fsbpyr
+  still compresses with libzstd 1.6.0 (D15). An executable gets the new runtime when it is rebuilt
+  with this fsbpyr. Every runtime id changes, so cached runtimes are built again, and this
+  release's EL8 stubs are new ones. (#163)
 - **The corpus apps that depend on filelock have its current release, 4.3.3 (was 4.2.4)**:
   hf-datasets, lightning, torch, torchvision and transformers, through torch, huggingface-hub and
   datasets; fsbpyr itself does not depend on it. 30 of filelock's own advisories (published
