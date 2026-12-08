@@ -10,7 +10,7 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
 
 ## [Unreleased]
 
-### Changed
+### Security
 - **The runtime is python-build-standalone 20261201's (was 20261124's): the same CPython 3.12.16,
   3.13.18, 3.14.10 and 3.15.2**, on x86-64 and aarch64; the archives of both targets are still LLVM
   23.1.3 bitcode (their PYTHON.json, on x86-64 byte-identical to 20261124's). It brings OpenSSL
@@ -26,6 +26,14 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   still compresses with libzstd 1.6.0 (D15). An executable gets the new runtime when it is rebuilt
   with this fsbpyr. Every runtime id changes, so cached runtimes are built again, and this
   release's EL8 stubs are new ones. (#163)
+
+### Changed
+- **fsbpyr's own executable embeds packaging 26.4 (was 26.3)**, with which fsbpyr reads
+  requirements, markers, version specifiers and wheel file names. As its release notes say, 26.4
+  drops Python 3.9, adds API, parses more strictly (it rejects whitespace in a requirement's URL,
+  an empty `===` version and a line break in a wheel's build tag, and raises `InvalidMarker` for
+  markers nested more than 200 levels deep) and parses versions, specifiers, markers and
+  requirements faster. Its notes and GitHub's advisory database name no security fix. (#160)
 - **The release is built with uv 0.13.13 (was 0.13.10).** `tools/release/uv.version` and the
   Containerfile name uv 0.13.13 with the SHA-256 of its release tarball for x86-64 and aarch64, as
   uv publishes them and GitHub records them. The CPython 3.12 to 3.15 it installs are builds of
