@@ -7,7 +7,8 @@
 #     bash tools/bootstrap.sh --uv          only the check for uv (what `make build` needs)
 #     bash tools/bootstrap.sh --llvm23      only the fetch of clang/lld 23, printing its clang
 #     bash tools/bootstrap.sh --python 3.12 the variant for another Python (3.12 to 3.15):
-#                                           steps 1-3 only, in .venv-3.12, into dist/stage1-3.12
+#                                           steps 1-3 only, in .venv-3.12 (in the podman
+#                                           image /opt/venv-3.12), into dist/stage1-3.12
 #                                           ... and dist/fsbpyr-3.12; no install (Phase 9)
 #
 # Nothing here installs or updates a tool on the host: a missing one is named, and installing
@@ -47,8 +48,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 # --python X.Y bootstraps that Python's variant: its own locked environment, runtime and stage
-# directories, so it never disturbs the default's .venv and dist/stage*. Without it nothing
-# below changes.
+# directories, so it never disturbs the default's environment and dist/stage*. Without it
+# nothing below changes. The variant's environment is .venv-X.Y in the checkout, except in the
+# podman image, whose Containerfile puts the default's outside the checkout it mounts, at
+# /opt/venv: there it is /opt/venv-X.Y. A .venv-X.Y made in the container would be the host's,
+# with a Python under the container's /root, which the host cannot read.
 PYTHON_VARIANT=""
 SUFFIX=""
 ARGS=()
@@ -65,7 +69,11 @@ while [ $# -gt 0 ]; do
 done
 set -- ${ARGS[@]+"${ARGS[@]}"}
 if [ -n "$PYTHON_VARIANT" ]; then
-    export UV_PROJECT_ENVIRONMENT=".venv$SUFFIX"
+    if [ "${UV_PROJECT_ENVIRONMENT:-}" = /opt/venv ]; then
+        export UV_PROJECT_ENVIRONMENT="/opt/venv$SUFFIX"
+    else
+        export UV_PROJECT_ENVIRONMENT=".venv$SUFFIX"
+    fi
 fi
 
 IMAGE="${FSBPYR_BOOTSTRAP_IMAGE:-fsbpyr-build}"

@@ -69,6 +69,17 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   installed. With the Containerfile's uv 0.13.13 these are 3.12.16, 3.13.18, 3.14.10 and 3.15.2,
   python-build-standalone 20261201's builds. Older patch releases on the volumes, such as 3.12.15,
   are not removed.
+- **The podman build of a variant no longer writes its environment into the checkout.**
+  `make bootstrap PYTHON=3.X` (`tools/bootstrap.sh --python 3.X`) with `FSBPYR_BOOTSTRAP=podman`
+  or off Debian trixie made the variant's environment `.venv-3.X` in the checkout the container
+  mounts, whose `bin/python` and `pyvenv.cfg` named the container's Python under `/root`. On the
+  host, uv then stopped with `Failed to query Python interpreter` (`failed to canonicalize path
+  .venv-3.X/bin/python: Permission denied`) instead of making the environment again, and so did
+  `make test PYTHON=3.X` and `make test-pythons`. This was so since the variants came, in 0.21.0
+  (commit d6a638f). In the container the variant's environment is now `/opt/venv-3.X`, beside
+  the default's `/opt/venv`; on the host it is still `.venv-3.X`. A checkout where an earlier
+  podman build left such a `.venv-3.X` needs it removed once (`rm -rf .venv-3.X` in the
+  checkout); the bootstrap does not remove it.
 
 ## [0.32.0] - 2026-11-29
 
