@@ -93,7 +93,7 @@ Rows that name no setting need none.
 | reads data files next to its `__file__` | `flask-jinja`, `django`, `sklearn`, `astropy`, `pint`, `statsmodels`, `optuna`, `materials`, `pyscf`, `geo`, `nlp`, `vision`, `transformers`, `lightning` | `fs-packages` |
 | reads its data through `importlib.resources` | `validation` | served from the payload |
 | uses packages known to need their files on disk | `matplotlib`, `cloud`, `torch`; also babel, certifi, litellm | built-in `fs-packages` |
-| loads native libraries with ctypes, by path or by name | `boosting`, `pyscf`, `hdf5` (by bare name), `geo`, `casadi`, `openmm` | `fs-packages` for loading by path; a bare name finds the bundled library |
+| loads native libraries with ctypes, by path or by name | `boosting`, `pyscf`, `geo`, `casadi`, `openmm`; `cext` in the fixtures (by bare name) | `fs-packages` for loading by path; a bare name finds the bundled library |
 | needs system libraries no wheel bundles | `boosting`, `numba`, `casadi` | `allow-system-libs`; the target must provide them |
 | starts worker processes with `multiprocessing` or `fork` | `torch`, `hf-datasets`, `xarray`, `gunicorn` | recognises the children |
 | starts helper interpreters as `sys.executable -m/-c/<script>` | `sklearn`, `jupyter`, `hdf5` | `interpreter-reexec = true` |

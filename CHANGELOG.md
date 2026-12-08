@@ -45,6 +45,17 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   2026-11-18 and 2026-11-22, in GitHub's advisory database since 2026-12-04; 25 low, 5 medium)
   affect 4.2.4: 4.3.0 is the first fixed version of 29 of them and 4.2.12 of the other. GitHub's
   database lists none for 4.3.3 (released 2026-12-04). (#164)
+- **The `hdf5` corpus app no longer uses PyTables, which has no release that fixes
+  GHSA-3r7g-mq96-7hhc (CVE-2026-134019, critical; Dependabot alert 21)**: PyTables unpickles
+  HDF5 attributes when it reads them. Every release up to the newest, 3.11.1, is affected, and
+  the fix is only on PyTables' main branch so far. The app only ever read a file it had just
+  written, and fsbpyr itself does not depend on PyTables. The app keeps h5py and netCDF4 (with
+  cftime and numpy) and now calls py-cpuinfo itself, which PyTables called before: its
+  `get_cpu_info()` runs `sys.executable <its cpuinfo.py> --json`, so a helper interpreter
+  (`interpreter-reexec = true`) is still run end to end. A library loaded by bare name with
+  ctypes and found among the bundled libraries (PyTables' `libblosc2.so`) has no corpus app
+  until PyTables 3.12.0 is on PyPI; the `cext` fixture and unit tests still cover it. The app's
+  lock drops PyTables and the 22 packages only it needed (blosc2, numexpr and pydantic among them).
 
 ### Fixed
 - **`make test-container` and the podman build of `make bootstrap` upgrade the Pythons on their

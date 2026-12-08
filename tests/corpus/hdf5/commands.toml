@@ -1,4 +1,6 @@
-expect = "pytables 500"
+# py-cpuinfo's version and bits come from its child (sys.executable); the arch after them is
+# X86_64 or ARM_8
+expect = "cpuinfo 9.0.0 64"
 
 [[command]]
 argv = []
