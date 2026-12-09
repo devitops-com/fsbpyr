@@ -100,10 +100,11 @@ refuses a commit that no run on main passed.
 `make release` checks that the key opens with the passphrase and is pinned by this tree, runs the
 audit, tags and pushes, waits for both workflows, signs and publishes both releases (neither
 before both are signed), and runs `make release-check`, `make wiki-publish` and `make mirror`. It
-never pulls, which would sign whatever GitHub's main says. Rerun it after any stop; finished
-steps are skipped. A failed `el8.yml` does not hold the release back: it says so, and `make
-release-sign` signs the companion once a run passes. A merge into main between the tag and the
-signature makes `make release-sign` refuse.
+never pulls, which would sign whatever GitHub's main says: unless your HEAD is GitHub's main, it
+stops before anything else and prints the commands that bring your checkout there. Rerun it after
+any stop; finished steps are skipped. A failed `el8.yml` does not hold the release back: it says
+so, and `make release-sign` signs the companion once a run passes. A merge into main between the
+tag and the signature makes `make release-sign` refuse.
 
 Each step's output also goes into a JSON report, rewritten at each step. Reports stay under
 `$XDG_STATE_HOME/fsbpyr-release/reports` (or `$FSBPYR_RELEASE_STATE/reports`), one per run, named after the tag and the

@@ -8,6 +8,7 @@ import shutil
 import signal
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -118,9 +119,20 @@ class Tree:
         report: dict[str, Any] = json.loads((self.state / "reports" / "latest.json").read_text())
         return report
 
-    def commit(self) -> str:
-        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.tree, env=self.env, check=True,  # noqa: S607
-                              capture_output=True, text=True).stdout.strip()  # fmt: skip
+    def commit(self, cwd: Path | None = None) -> str:
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=cwd or self.tree,  # noqa: S607
+                              env=self.env, check=True, capture_output=True,
+                              text=True).stdout.strip()  # fmt: skip
+
+    def githubs_main_moves_on(self) -> str:
+        """The next release commit reaches GitHub's main from another clone: this one has never
+        seen it, and stays where it was."""
+        other = self.tree.with_name("other")
+        self.git("clone", "-q", self.hub, other)
+        (other / "pyproject.toml").write_text('[project]\nname = "fsbpyr"\nversion = "1.3.0"\n')
+        self.git("commit", "-q", "-am", "release 1.3.0", cwd=other)
+        self.git("push", "-q", "origin", "main", cwd=other)
+        return self.commit(other)
 
 
 @pytest.fixture
@@ -377,6 +389,97 @@ def test_on_a_terminal_it_asks_nothing(tree: Tree) -> None:
     assert b"Release key file" not in printed
 
 
+# --- HEAD and GitHub's main ---------------------------------------------------------------------
+
+BRING_IT_THERE = ["    git fetch hub", "    git log --oneline HEAD..hub/main",
+                  "    git merge --ff-only hub/main", "    make release"]  # fmt: skip
+
+
+def _note_the_passphrase_read(tree: Tree) -> None:
+    """A passphrase program that says it ran, in the log of the parts."""
+    tree.passphrase.write_text('#!/bin/sh\necho "passphrase read" >> "$LOG"\n'
+                               'echo "the secret passphrase"\n')  # fmt: skip
+    tree.passphrase.chmod(0o700)
+
+
+@pytest.mark.parametrize("released", [False, True], ids=["a new release", "one long done"])
+def test_a_checkout_behind_githubs_main_stops_before_the_key(tree: Tree, released: bool) -> None:
+    """As on 2026-12-09: main here was still the merge before the release commit, so it went on
+    with the release before, done long ago, until it was stopped by hand. Now it reads no
+    passphrase, checks no key and tags nothing, and says how to bring this checkout there."""
+    _note_the_passphrase_read(tree)
+    if released:
+        tree.tag_on_github()
+    github = tree.githubs_main_moves_on()
+
+    done = tree.run(DRAFT="false" if released else "true")
+
+    printed = tree.printed(done)
+    assert done.returncode == 1
+    assert tree.parts() == []
+    assert f"HEAD is {tree.commit()[:7]} (1.2.0), and GitHub's main is {github[:7]}.\n" in printed
+    assert all(line in printed.splitlines() for line in BRING_IT_THERE)
+    assert "ERROR: HEAD is not GitHub's main; nothing was done" in printed
+    assert "=== 2/8" not in printed and "nothing is left to sign" not in printed
+    report = tree.report()
+    assert (report["result"], report["exit_code"], report["failed_step"]) == ("failed", 1, "head")
+    assert [(step["name"], step["result"]) for step in report["steps"]] == [("head", "failed")]
+    assert "    git merge --ff-only hub/main" in report["steps"][0]["output"]
+
+
+def test_githubs_version_is_named_once_its_commit_is_fetched(tree: Tree) -> None:
+    github = tree.githubs_main_moves_on()
+    tree.git("fetch", "-q", "hub")
+
+    done = tree.run()
+
+    assert done.returncode == 1 and tree.parts() == []
+    assert f"and GitHub's main is {github[:7]} (1.3.0).\n" in tree.printed(done)
+
+
+def test_commits_here_that_githubs_main_has_not_stop_it_too(tree: Tree) -> None:
+    """Such commits go to main through a pull request, never with a release."""
+    tree.git("commit", "-q", "--allow-empty", "-m", "not on GitHub")
+
+    done = tree.run()
+
+    assert done.returncode == 1 and tree.parts() == []
+    assert "git log --oneline hub/main..HEAD lists them" in tree.printed(done)
+    assert "    git reset --keep hub/main" in tree.printed(done).splitlines()
+
+
+def _github_unreachable(tree: Tree) -> None:
+    tree.git("remote", "set-url", "hub", tree.hub.with_name("nowhere.git"))
+
+
+def _github_without_main(tree: Tree) -> None:
+    tree.git("update-ref", "-d", "refs/heads/main", cwd=tree.hub)
+
+
+def _github_with_a_branch_that_only_ends_like_main(tree: Tree) -> None:
+    """ls-remote's patterns match the tail of a ref."""
+    tree.git("push", "-q", "hub", "main:refs/heads/w/refs/heads/main")
+    _github_without_main(tree)
+
+
+@pytest.mark.parametrize(("github", "said"), [
+    (_github_unreachable, "ERROR: cannot read GitHub's main (hub); nothing was done"),
+    (_github_without_main, "ERROR: GitHub (hub) has no branch main; nothing was done"),
+    (_github_with_a_branch_that_only_ends_like_main,
+     "ERROR: GitHub (hub) has no branch main; nothing was done"),
+], ids=["unreachable", "no main", "a branch that only ends like main"])  # fmt: skip
+def test_without_githubs_main_it_stops(
+    tree: Tree, github: Callable[[Tree], None], said: str
+) -> None:
+    github(tree)
+
+    done = tree.run()
+
+    assert done.returncode == 1 and said in tree.printed(done)
+    assert tree.parts() == []
+    assert tree.report()["failed_step"] == "head"
+
+
 # --- the report ---------------------------------------------------------------------------------
 
 
@@ -393,7 +496,7 @@ def test_a_release_leaves_a_report_in_json(tree: Tree) -> None:
     assert report["failed_step"] is None and report["warnings"] == []
     assert report["started"] <= report["finished"]
     assert [step["name"] for step in report["steps"]] == [
-        "key", "tag-and-build", "el8-stubs", "sign-and-publish", "check", "wiki", "mirror"]
+        "head", "key", "tag-and-build", "el8-stubs", "sign-and-publish", "check", "wiki", "mirror"]
     assert all(step["result"] == "success" and step["exit_code"] == 0 for step in report["steps"])
 
 
@@ -432,7 +535,7 @@ def test_a_refused_start_is_in_the_report_too(tree: Tree) -> None:
 
     report = tree.report()
     assert report["failed_step"] == "key"
-    assert any("no passphrase: set" in line for line in report["steps"][0]["output"])
+    assert any("no passphrase: set" in line for line in report["steps"][-1]["output"])
 
 
 def test_el8_stubs_left_out_are_a_warning_in_the_report(tree: Tree) -> None:
@@ -517,13 +620,28 @@ def test_an_interrupted_release_says_so_with_what_it_had_printed(tree: Tree) -> 
     assert process.returncode != 0
 
 
-def test_it_never_pulls() -> None:
-    """A pull here would sign whatever GitHub's main says: main is the admin's to know."""
-    text = (ROOT / "tools" / "release" / "release.sh").read_text(encoding="utf-8")
-    code = "\n".join(line for line in text.splitlines() if not line.startswith("#"))
+@pytest.mark.parametrize(("before", "status"), [
+    (lambda tree: None, 0), (Tree.tag_on_github, 0), (Tree.githubs_main_moves_on, 1),
+], ids=["whole", "going on", "stopped"])  # fmt: skip
+def test_it_never_pulls(tree: Tree, before: Callable[[Tree], object], status: int) -> None:
+    """A pull here would sign whatever GitHub's main says: main is the admin's to know. A git on
+    PATH notes the first word of each command it is given. The parts are stand-ins that run no git
+    (the real ones tag and push), so what it notes is release.sh's own, with the files it sources:
+    whichever way the run goes, release.sh itself runs no pull, fetch, merge, reset or checkout,
+    only read-only git commands. The fetch, merge and reset it prints are the admin's to run."""
+    noting = tree.bin.with_name("noting")
+    noting.mkdir()
+    (noting / "git").write_text(f'#!/bin/sh\necho "$1" >> "$GIT_LOG"\n'
+                                f'exec {requires.tool("git")} "$@"\n')  # fmt: skip
+    (noting / "git").chmod(0o755)
+    noted = tree.log.with_name("git")
+    before(tree)
 
-    for command in ("git pull", "git fetch", "git merge", "git reset", "git checkout"):
-        assert command not in code
+    done = tree.run(PATH=f"{noting}:{tree.env['PATH']}", GIT_LOG=str(noted))
+
+    assert done.returncode == status, tree.printed(done)
+    commands = set(noted.read_text().split())
+    assert "ls-remote" in commands and commands <= {"rev-parse", "ls-remote", "show"}
 
 
 def test_usage(tree: Tree) -> None:

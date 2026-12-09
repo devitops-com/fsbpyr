@@ -10,6 +10,15 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
 
 ## [Unreleased]
 
+### Changed
+- **`make release` stops first unless your HEAD is GitHub's main.** It never pulls, so a checkout
+  left at an older merge released, or went on with, the version that merge declares: on
+  2026-12-09 it went on with 0.32.0, long published, until it was stopped by hand. Now, on every
+  run and before the key is read or anything is tagged, it compares HEAD with GitHub's main, and
+  when they differ it stops, names both commits and prints the commands that bring the checkout
+  there (`git fetch hub`, `git log --oneline HEAD..hub/main`, `git merge --ff-only hub/main`). It
+  still never pulls.
+
 ## [0.34.0] - 2026-12-19
 
 ### Security
