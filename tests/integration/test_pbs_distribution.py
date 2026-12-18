@@ -75,21 +75,50 @@ def test_a_stdlib_module_that_does_not_compile_is_named(dist: pbs.PbsDist, tmp_p
     ]
 
 
-# the objects of HACL*'s hashes PBS leaves out (3.14's 128- and 256-bit vector ones are x86-64's)
+# What the link adds to libpython.a, counted on the x86-64 archives of python-build-standalone
+# 20261215. Since 20261208 libpython.a holds the core, _ssl and _hashlib (and on 3.14 and 3.15 a
+# few more) and no other extension module: the stub's other built-in modules are linked from
+# all their objects and registered by the launcher, and so are the HACL* objects, which
+# libpython.a lacks; 3.12's and 3.13's are among their modules' objects, 3.14's and 3.15's no
+# entry names (on aarch64 there are 9 of them, without the 128- and 256-bit vector ones).
+REGISTERED = {"3.12": 63, "3.13": 61, "3.14": 60, "3.15": 61}  # modules
+MODULE_OBJECTS = {"3.12": 80, "3.13": 82, "3.14": 83, "3.15": 97}  # the HACL* ones not counted
 _HACL_314 = 11 if host_target().arch == "x86-64" else 9  # 3.15 links the same objects
-HACL_OBJECTS = {"3.12": 1, "3.13": 1, "3.14": _HACL_314, "3.15": _HACL_314}
+HACL_OBJECTS = {"3.12": 4, "3.13": 4, "3.14": _HACL_314, "3.15": _HACL_314}
 
 
-def test_link_plan_adds_only_hacl_objects(dist: pbs.PbsDist) -> None:
+def test_link_plan_adds_the_modules_libpython_lacks_and_the_hacl_objects(
+    dist: pbs.PbsDist,
+) -> None:
     libpython = dist.root / dist.info["build_info"]["core"]["static_lib"]
-    inputs = pbs.link_inputs(dist, set(ar.members(libpython)))
+    members = set(ar.members(libpython))
+    inputs = pbs.link_inputs(dist, members)
+    extensions = dist.info["build_info"]["extensions"]
+    registered = {name for name, _ in inputs.registered}
+    named = {dist.root / obj for name in registered for obj in extensions[name][0]["objs"]}
+    hacl = [path for path in inputs.extra_objects if path.parent.name == "_hacl"]
 
-    assert {Path(p).parent.name for p in inputs.extra_objects} == {"_hacl"}
-    assert len(inputs.extra_objects) == HACL_OBJECTS[TARGET_PYTHON]
-    assert "_tkinter" not in dist.builtin_modules()
-    assert {"_ssl", "_sqlite3", "_ctypes"} <= set(dist.builtin_modules())
+    assert registered == set(dist.builtin_modules()) - dist.inittab_modules()
+    assert len(registered) == REGISTERED[TARGET_PYTHON]
+    # every object of those modules and every HACL* object, once; nothing of the modules of
+    # PBS's inittab, which libpython.a holds whole
+    assert sorted(inputs.extra_objects) == sorted(named | set(dist.hacl_objects()))
+    assert (len(inputs.extra_objects) - len(hacl), len(hacl)) == (
+        MODULE_OBJECTS[TARGET_PYTHON], HACL_OBJECTS[TARGET_PYTHON],
+    )  # fmt: skip
+    # _testinternalcapi's pytime.o (3.13 on) is linked though the core's is a member
+    assert "pytime.o" in members
+    testing = dist.root / "build/Modules/_testinternalcapi/pytime.o"
+    assert (testing in inputs.extra_objects) == (TARGET_PYTHON != "3.12")
+    assert not {"_tkinter", "_dbm", "_testcapi"} & set(dist.builtin_modules())
+    assert {"_ssl", "_sqlite3", "_ctypes", "math", "_lzma"} <= set(dist.builtin_modules())
     assert ("_zstd" in dist.builtin_modules()) == (TARGET_PYTHON not in ("3.12", "3.13"))
-    assert {p.name for p in inputs.static_libs} >= {"libssl.a", "libcrypto.a", "libzstd.a"}
+    # the launcher's own needs come with the modules: payload.c decodes xz with _lzma's
+    # liblzma.a, and libpython.a's core calls libm, which no entry of the core names
+    assert {p.name for p in inputs.static_libs} >= {"libssl.a", "libcrypto.a", "libzstd.a",
+                                                    "liblzma.a"}  # fmt: skip
+    assert "m" not in {link["name"] for link in dist.info["build_info"]["core"]["links"]}
+    assert "m" in inputs.system_libs
 
 
 def test_every_linked_static_library_has_a_licence_text(dist: pbs.PbsDist) -> None:

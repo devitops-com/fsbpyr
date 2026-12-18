@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from fsbpyr.runtime import ar, stub
-from fsbpyr.runtime.pbs import PbsDist, link_inputs
+from fsbpyr.runtime.pbs import PbsDist, PbsError, link_inputs
 from fsbpyr.runtime.stub import StubBuildError, stub_command
 from fsbpyr.runtime.toolchain import (
     Toolchain,
@@ -177,12 +177,51 @@ def _fake_dist(tmp_path: Path) -> PbsDist:
                     {
                         "objs": ["build/Modules/_tkinter.o"],
                         "links": [{"name": "X11", "path_static": "build/lib/libX11.a"}],
+                        "shared_lib": "install/lib/python3.14/lib-dynload/_tkinter.so",
                     }
                 ],
             },
         },
     }
     (root / "PYTHON.json").write_text(json.dumps(info))
+    return PbsDist.load(root)
+
+
+def _shared(name: str, objs: list[str], links: tuple[dict[str, object], ...] = ()) -> list[object]:
+    """PYTHON.json's entry of an extension module built as a shared object too."""
+    return [{"objs": objs, "links": list(links), "init_fn": f"PyInit_{name}",
+             "shared_lib": f"install/lib/python3.14/lib-dynload/{name}.so"}]  # fmt: skip
+
+
+SHARED_LAYOUT_MEMBERS = {"_ssl.o", "pytime.o"}  # the core's pytime.o among them
+
+
+def _shared_layout_dist(tmp_path: Path) -> PbsDist:
+    """_fake_dist as python-build-standalone builds since 20261208: libpython.a's inittab has
+    the core and _ssl, every other extension module is a shared object too (its objects are
+    shipped); _sha2's entry names no HACL* object; _math_integer stands for a module PBS adds."""
+    root = _fake_dist(tmp_path).root
+    (root / "build" / "Modules" / "config.c").write_text(
+        'struct _inittab _PyImport_Inittab[] = {\n    {"_ssl", PyInit__ssl},\n'
+        '    {"marshal", PyMarshal_Init},\n    {"builtins", NULL},\n    {"sys", NULL},\n'
+        '    {0, 0}\n};\n'
+    )
+    info = json.loads((root / "PYTHON.json").read_text())
+    info["build_info"]["extensions"].update({
+        "_sha2": _shared("_sha2", ["build/Modules/sha2module.o"]),
+        "math": _shared("math", ["build/Modules/mathmodule.o"], ({"name": "m", "system": True},)),
+        "_testinternalcapi": _shared("_testinternalcapi", [
+            "build/Modules/_testinternalcapi.o", "build/Modules/_testinternalcapi/pytime.o"]),
+        "_math_integer": _shared("_math_integer", ["build/Modules/mathintegermodule.o"]),
+        "_tkinter": _shared("_tkinter", ["build/Modules/_tkinter.o"],
+                            ({"name": "X11", "path_static": "build/lib/libX11.a"},)),
+        "_testcapi": _shared("_testcapi", ["build/Modules/_testcapimodule.o"]),
+    })  # fmt: skip
+    (root / "PYTHON.json").write_text(json.dumps(info))
+    hacl = root / "build" / "Modules" / "_hacl"
+    hacl.mkdir()
+    for name in ("Lib_Memzero0.o", "Hacl_Hash_SHA2.o"):
+        (hacl / name).write_bytes(b"BC")
     return PbsDist.load(root)
 
 
@@ -206,6 +245,18 @@ def test_the_stubs_builtin_modules_are_every_name_of_the_inittab_and_fsbpyr(
                                     "sys")  # fmt: skip
 
 
+def test_the_stub_has_what_pbs_builds_as_shared_objects_built_in_but_the_modules_never_linked(
+    tmp_path: Path,
+) -> None:
+    dist = _shared_layout_dist(tmp_path)
+
+    # _tkinter and _testcapi are NOT_LINKED; the module PBS adds is linked
+    assert dist.builtin_modules() == ["_math_integer", "_sha2", "_ssl", "_testinternalcapi",
+                                      "math"]  # fmt: skip
+    assert dist.stub_builtins() == ("_fsbpyr", "_math_integer", "_sha2", "_ssl",
+                                    "_testinternalcapi", "builtins", "marshal", "math", "sys")
+
+
 def test_link_inputs_cover_builtin_modules_only(tmp_path: Path) -> None:
     dist = _fake_dist(tmp_path)
     archive_members = {"_ssl.o", "sha2module.o", "mathmodule.o"}
@@ -217,6 +268,118 @@ def test_link_inputs_cover_builtin_modules_only(tmp_path: Path) -> None:
     assert inputs.extra_objects == (root / "build/Modules/_hacl/Hacl_Hash_SHA2.o",)
     assert inputs.static_libs == (root / "build/lib/libcrypto.a", root / "build/lib/libssl.a")
     assert inputs.system_libs == ("pthread", "m")
+    assert inputs.registered == ()  # libpython.a's inittab has them all
+
+
+def test_link_inputs_link_the_shared_modules_from_their_objects_for_the_launcher_to_register(
+    tmp_path: Path,
+) -> None:
+    dist = _shared_layout_dist(tmp_path)
+
+    inputs = link_inputs(dist, SHARED_LAYOUT_MEMBERS)
+
+    modules = dist.root / "build" / "Modules"
+    assert inputs.extra_objects == (
+        modules / "mathintegermodule.o", modules / "sha2module.o",
+        modules / "_testinternalcapi.o", modules / "_testinternalcapi" / "pytime.o",
+        modules / "mathmodule.o", modules / "_hacl" / "Hacl_Hash_SHA2.o",
+        modules / "_hacl" / "Lib_Memzero0.o",
+    )  # fmt: skip
+    assert inputs.static_libs == (dist.root / "build/lib/libcrypto.a",
+                                  dist.root / "build/lib/libssl.a")  # no _tkinter's X11
+    assert inputs.system_libs == ("pthread", "m")
+    assert inputs.registered == (
+        ("_math_integer", "PyInit__math_integer"), ("_sha2", "PyInit__sha2"),
+        ("_testinternalcapi", "PyInit__testinternalcapi"), ("math", "PyInit_math"),
+    )  # fmt: skip
+
+
+def test_an_object_of_a_registered_module_named_like_a_libpython_member_is_linked(
+    tmp_path: Path,
+) -> None:
+    """_testinternalcapi's build/Modules/_testinternalcapi/pytime.o and the core's pytime.o in
+    libpython.a (3.13 to 3.15): the link failed on _PyTestInternalCapi_Init_PyTime without it."""
+    dist = _shared_layout_dist(tmp_path)
+
+    inputs = link_inputs(dist, SHARED_LAYOUT_MEMBERS)
+
+    assert dist.root / "build/Modules/_testinternalcapi/pytime.o" in inputs.extra_objects
+
+
+def test_the_hacl_objects_libpython_lacks_are_linked_though_no_entry_names_them(
+    tmp_path: Path,
+) -> None:
+    dist = _shared_layout_dist(tmp_path)
+
+    inputs = link_inputs(dist, {*SHARED_LAYOUT_MEMBERS, "Lib_Memzero0.o"})
+
+    hacl = [path.name for path in inputs.extra_objects if path.parent.name == "_hacl"]
+    assert hacl == ["Hacl_Hash_SHA2.o"]  # Lib_Memzero0.o is a member of libpython.a here
+
+
+def test_a_hacl_object_a_modules_entry_names_too_is_linked_once(tmp_path: Path) -> None:
+    """3.12's and 3.13's entries name the HACL* objects among the hash modules' objects."""
+    dist = _shared_layout_dist(tmp_path)
+    dist.info["build_info"]["extensions"]["_sha2"] = _shared(
+        "_sha2", ["build/Modules/_hacl/Hacl_Hash_SHA2.o", "build/Modules/sha2module.o"])
+
+    inputs = link_inputs(dist, SHARED_LAYOUT_MEMBERS)
+
+    hacl = [path.name for path in inputs.extra_objects if path.parent.name == "_hacl"]
+    assert sorted(hacl) == ["Hacl_Hash_SHA2.o", "Lib_Memzero0.o"]
+    assert len(set(inputs.extra_objects)) == len(inputs.extra_objects)
+
+
+_NO_INIT_FN = object()  # the entry has no init_fn
+
+
+@pytest.mark.parametrize(("name", "init"), [("math", "PyInit_math(void); int x"),
+                                            ('m"ath', "PyInit_math"), ("a.b", "PyInit_b"),
+                                            ("math", "NULL"), ("math", None),
+                                            ("math", _NO_INIT_FN)])  # fmt: skip
+def test_a_module_that_is_no_c_identifier_is_refused(
+    tmp_path: Path, name: str, init: object
+) -> None:
+    """Its name and init function go into the launcher's C source (stub.inittab_source)."""
+    dist = _shared_layout_dist(tmp_path)
+    extensions = dist.info["build_info"]["extensions"]
+    entry = {**extensions.pop("math")[0], "init_fn": init}
+    if init is _NO_INIT_FN:
+        del entry["init_fn"]
+    extensions[name] = [entry]
+
+    with pytest.raises(PbsError, match=re.escape(f"cannot register: {name!r} ")):
+        link_inputs(dist, SHARED_LAYOUT_MEMBERS)
+
+
+def test_the_launchers_table_has_the_registered_modules_in_order_and_ends_with_null(
+    tmp_path: Path,
+) -> None:
+    inputs = link_inputs(_shared_layout_dist(tmp_path), SHARED_LAYOUT_MEMBERS)
+
+    assert stub.inittab_source(inputs) == (
+        "#include <Python.h>\n\n"
+        "extern PyObject *PyInit__math_integer(void);\n"
+        "extern PyObject *PyInit__sha2(void);\n"
+        "extern PyObject *PyInit__testinternalcapi(void);\n"
+        "extern PyObject *PyInit_math(void);\n\n"
+        "struct _inittab fsb_extensions[] = {\n"
+        '    {"_math_integer", PyInit__math_integer},\n'
+        '    {"_sha2", PyInit__sha2},\n'
+        '    {"_testinternalcapi", PyInit__testinternalcapi},\n'
+        '    {"math", PyInit_math},\n'
+        "    {NULL, NULL},\n"
+        "};\n"
+    )
+
+
+def test_the_launchers_table_is_its_end_alone_where_libpython_has_every_module(
+    tmp_path: Path,
+) -> None:
+    source = stub.inittab_source(link_inputs(_fake_dist(tmp_path), set()))
+
+    assert source.endswith("struct _inittab fsb_extensions[] = {\n    {NULL, NULL},\n};\n")
+    assert "PyInit" not in source
 
 
 def _with_zstd_archive(dist: PbsDist) -> Path:
@@ -446,6 +609,29 @@ def test_the_link_runs_in_its_directory_with_relative_paths(
     assert not [arg for arg in command if str(seen["cwd"]) in arg]
     assert "main.c" in command
     assert (tmp_path / "stub").read_bytes() == b"linked"
+
+
+def test_the_link_compiles_the_launchers_table_beside_the_sources(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    dist = _shared_layout_dist(tmp_path)
+    toolchain = Toolchain(clang=Path("/x/clang-22"), lld=Path("/x/ld.lld-22"), major=22)
+    monkeypatch.setattr(ar, "members", lambda path: sorted(SHARED_LAYOUT_MEMBERS))
+    seen: dict[str, object] = {}
+
+    def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        work = Path(str(kwargs["cwd"]))
+        seen.update(command=command, table=(work / "inittab.c").read_text())
+        (work / command[command.index("-o") + 1]).write_bytes(b"linked")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+    stub.build_stub(dist, toolchain, tmp_path / "stub")
+
+    command = seen["command"]
+    assert isinstance(command, list) and "inittab.c" in command  # relative, as main.c is
+    assert seen["table"] == stub.inittab_source(link_inputs(dist, SHARED_LAYOUT_MEMBERS))
 
 
 def _link_printing(stderr: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[str, ...]:

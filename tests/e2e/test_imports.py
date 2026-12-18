@@ -100,6 +100,13 @@ def test_boot_imports_only_builtin_frozen_and_startup_modules(
     assert _not_allowed_at_boot(demo, probe) == []
 
 
+def test_the_stub_has_the_builtin_modules_runtime_json_records(
+    runtime: Runtime, probe: dict[str, Any]
+) -> None:
+    """The build classifies an app's modules by them (Runtime.builtin_modules)."""
+    assert set(probe["builtin_modules"]) == set(runtime.builtin_modules)
+
+
 def test_a_journal_stream_naming_another_file_adds_no_boot_import(demo: Path) -> None:
     """A parent whose output is the journal hands JOURNAL_STREAM on to processes whose output
     is not (GNOME Shell's apps, a service's children on pipes): it names neither stream (D14)."""

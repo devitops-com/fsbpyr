@@ -235,13 +235,14 @@ def test_runtime_load_detects_corrupted_files(tmp_path: Path) -> None:
         Runtime.load(tmp_path / "rt")
 
 
-def test_runtimes_of_an_older_layout_are_refused(tmp_path: Path) -> None:
+@pytest.mark.parametrize("layout", [6, registry.LAYOUT_VERSION - 1, registry.LAYOUT_VERSION + 1])
+def test_runtimes_of_another_layout_are_refused(tmp_path: Path, layout: int) -> None:
     """A layout change (D29: stdlib frames at level 9) must never reuse an old runtime."""
     _runtime().save(tmp_path / "rt")
     meta_path = tmp_path / "rt" / "runtime.json"
     meta = json.loads(meta_path.read_text())
     assert meta["layout"] == registry.LAYOUT_VERSION == 11
-    meta_path.write_text(json.dumps({**meta, "layout": 6}))
+    meta_path.write_text(json.dumps({**meta, "layout": layout}))
 
     with pytest.raises(RuntimeCacheError, match="old layout"):
         Runtime.load(tmp_path / "rt")

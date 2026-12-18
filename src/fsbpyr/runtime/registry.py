@@ -33,7 +33,8 @@ LAYOUT_VERSION = 11  # bump when the stdlib selection, its canonical bytecode, t
 # components, which build_info carries, REP-3; the stdlib fragment carries the licence notices
 # of what the runtime links, REP-4; 9: zlib-ng's notice is left out, PBS ships it from 20261020;
 # 10: zstd's notice is in every runtime, 3.12's and 3.13's too; 11: runtime.json records the
-# stub's built-in modules)
+# stub's built-in modules, and the extension modules PBS builds as shared objects since 20261208
+# are linked from their objects and registered by the launcher)
 _STUB = "stub"
 _STDLIB = "stdlib.fsbp"
 _META = "runtime.json"
