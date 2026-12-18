@@ -42,7 +42,7 @@ else
 WITH_LLVM23 := clang23="$$(bash tools/bootstrap.sh --llvm23)" && export PATH="$${clang23%/*}:$$PATH" &&
 endif
 
-.PHONY: help bootstrap build install uninstall test test-pythons test-ci test-prereqs test-fetch test-container test-corpus test-portability test-el8 test-el8-stub test-el8-portability test-vm perf mutate check check-c release-prep release release-assets release-sign release-audit release-check mirror wiki-lint wiki-build wiki-publish clean
+.PHONY: help bootstrap build install uninstall test test-pythons test-ci test-prereqs test-fetch test-container test-corpus test-portability test-el8 test-el8-stub test-el8-portability perf mutate check check-c release-prep release release-assets release-sign release-audit release-check mirror wiki-lint wiki-build wiki-publish clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -277,16 +277,6 @@ test-el8-portability: ## Run the portability matrix with apps built for glibc 2.
 		$(UVRUN) pytest tests/e2e/test_portability.py
 
 test-el8: test-el8-stub test-el8-portability ## Run the EL8 (glibc 2.28) test mode and its portability matrix: what full-suite.yml's EL8 jobs run, without the corpus subset and the VM
-
-# aarch64 apps in a QEMU system VM (tools/vm-smoke.py) whose kernel has 64 KiB pages (EL8's),
-# under TCG: no KVM, about a minute per boot. fsbpyr builds for
-# its own host, so the apps are aarch64 executables you built on one: VM_ARGS="--app dist/hello
-# --run 'hello => hello'" (see the script's header). Without VM_ARGS only the boot is checked.
-# Needs qemu-system-aarch64, which is yours to install; the kernels and root file systems it
-# fetches are pinned in tools/vm-pins.toml and kept in FSBPYR_TEST_DOWNLOADS. 16K-page kernels are
-# not tested (owner decision 2026-10-27).
-test-vm: ## Run aarch64 apps in a QEMU VM with a 64K-page kernel (qemu-system-aarch64; VM_ARGS=...)
-	$(SCRATCHENV) $(CONTAINED) $(UVRUN) python tools/vm-smoke.py $(VM_ARGS)
 
 # Every release's start, build and inspect against the previous release's (tools/perf.py; owner,
 # 2026-11-08), recorded in docs/performance.md before release-prep. OLD is the previous release's

@@ -219,7 +219,8 @@ from a release's tag into a draft of its companion release
 ([Builds for glibc 2.28](Dev-Testing.md#builds-for-glibc-228-el8)).
 
 The container matrix runs on kernels with 4 KiB pages. aarch64 kernels with 64 KiB pages
-(EL8's) are smoke-tested in a QEMU system VM, not on hardware: `make test-vm` runs
+(EL8's) are smoke-tested in a QEMU system VM, not on hardware: the `vm-smoke` jobs of
+[`full-suite.yml`](../.github/workflows/full-suite.yml), on GitHub only, run
 [`tools/vm-smoke.py`](../tools/vm-smoke.py) on the kernel pinned in
 [`tools/vm-pins.toml`](../tools/vm-pins.toml), Rocky Linux 8.10's, whose guest must report
 65536-byte pages ([The page-size smoke test](Dev-Testing.md#the-page-size-smoke-test)). Kernels

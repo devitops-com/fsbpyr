@@ -10,6 +10,17 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
 
 ## [Unreleased]
 
+### Changed
+- **aarch64 is tested on GitHub's arm runners only (owner decision 2026-12-19).** `make
+  release-check` no longer runs the other architecture's executables of a release under QEMU in
+  podman (on an x86-64 machine, the aarch64 ones), and `make test-vm` is gone, with its
+  `VM_ARGS`. `full-suite.yml` builds and tests aarch64 on `ubuntu-24.04-arm` as before, the
+  64K-page smoke test included: its `vm-smoke` and `el8-vm-smoke` jobs run `tools/vm-smoke.py`
+  there. `make release-check` still checks a release's aarch64 files as files: their names, that
+  they match their lines in `SHA256SUMS` (the executables as their `.xz` unpack) and GitHub's
+  digests, their provenance and SBOM attestations, `SHA256SUMS`'s signature and `fsbpyr verify`
+  of each executable for a signed release, and the aarch64 EL8 stubs of the companion release.
+
 ## [0.33.0] - 2026-12-08
 
 ### Security

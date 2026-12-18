@@ -121,8 +121,9 @@ only links the stubs from a release's tag into a draft of the companion release 
 which `make release-sign` signs and publishes.
 
 aarch64 kernels with 64K pages (EL8's) are smoke-tested in a QEMU system VM, not on hardware
-(`make test-vm`; the `vm-smoke` job of `full-suite.yml`, and its `el8-vm-smoke` job with the
-EL8 userland): a few built apps start and run. The container matrix above runs on 4K-page kernels.
+(`tools/vm-smoke.py`, on GitHub only: the `vm-smoke` job of `full-suite.yml`, and its
+`el8-vm-smoke` job with the EL8 userland): a few built apps start and run. The container
+matrix above runs on 4K-page kernels.
 Kernels with 16K pages (the Raspberry Pi 5's default kernel, Asahi Linux on Apple Silicon) are
 not tested and not supported for now (owner decision 2026-10-27: too few users); a Raspberry
 Pi 5 can boot its 4K kernel with `kernel=kernel8.img` in `config.txt`.

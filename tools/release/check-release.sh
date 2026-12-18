@@ -6,7 +6,7 @@
 #
 # Without X.Y.Z the latest release is checked. Everything happens in a scratch directory of its
 # own under $TMPDIR, removed at the end; nothing is installed or changed outside it but uv's
-# cache (the builds) and, for the other target, a podman image that is removed again unless it
+# cache (the builds) and, for the EL8 app, a podman image that is removed again unless it
 # was there before. `make release-check` runs it in a directory under ~/tmp and in a cgroup with
 # a task and memory limit, as the tests run. Checks, each reported as ok, FAIL or skip:
 #
@@ -50,11 +50,10 @@
 #                 fetching that Python's executable of this release
 #   self-update   the previous release's (not a companion's) executables update to this one's, Python by Python
 #                 (only for the latest release: self update installs the latest)
-#   other-target  the other target's executables under podman (QEMU), when podman runs it
 #   installed     the fsbpyr on PATH, or in ~/.local/bin: its version (information only)
 #
 # Exit 0 when nothing failed, 1 otherwise. Needs gh (authenticated), git, curl, jq, uv, cmp,
-# sha256sum, xz and OpenSSL 3.5 or newer; podman for the other target and the EL8 app.
+# sha256sum, xz and OpenSSL 3.5 or newer; podman for the EL8 app.
 set -uo pipefail
 
 REPO="devitops-com/fsbpyr"
@@ -151,8 +150,8 @@ read -r -a TARGETS <<<"$(sed -n 's/.*target: \[\(.*\)\].*what the assets are nam
     "$BUILD_YML" | head -1 | tr -d '" ' | tr ',' ' ')"
 DEFAULT="$(tr -d '[:space:]' <"$work/src/.python-version" | cut -d. -f1,2)"  # 3.14.9 -> 3.14
 case "$(uname -m)" in
-    x86_64) HOST="x86_64-linux-gnu" OTHER="aarch64-linux-gnu" ;;
-    aarch64) HOST="aarch64-linux-gnu" OTHER="x86_64-linux-gnu" ;;
+    x86_64) HOST="x86_64-linux-gnu" ;;
+    aarch64) HOST="aarch64-linux-gnu" ;;
     *) echo "ERROR: no release target for $(uname -m)" >&2; exit 2 ;;
 esac
 if [ "${#PYTHONS[@]}" -eq 0 ] || [ "${#TARGETS[@]}" -eq 0 ]; then
@@ -492,40 +491,6 @@ else
             fail "$py: $previous did not update to $TAG's: $(tail -1 "$work/update-$py.log")"
         fi
     done
-fi
-
-step "other target ($OTHER, podman)"
-# An image of that architecture only: `--arch arm64 debian:trixie` would retag the host's image.
-case "$OTHER" in
-    aarch64-linux-gnu) image="docker.io/arm64v8/debian:trixie" arch=arm64 qemu=qemu-aarch64 ;;
-    x86_64-linux-gnu) image="docker.io/amd64/debian:trixie" arch=amd64 qemu=qemu-x86_64 ;;
-esac
-if ! command -v podman >/dev/null; then
-    skip "podman is not installed"
-elif [ ! -e "/proc/sys/fs/binfmt_misc/$qemu" ]; then
-    skip "no QEMU for $OTHER is registered (binfmt_misc $qemu)"
-else
-    ready=1
-    if ! podman image exists "$image" 2>/dev/null; then
-        pulled_image="$image"
-        podman pull --quiet --arch "$arch" "$image" >/dev/null 2>&1 || { fail "cannot pull $image"; ready=0; }
-    fi
-    [ "$ready" -eq 1 ] && for py in "${PYTHONS[@]}"; do
-        exe="/assets/fsbpyr-$py-$OTHER"
-        out="$(podman run --rm --arch "$arch" --pids-limit 256 --memory 4g -v "$work/assets:/assets:ro" \
-            -e FSBPYR_CACHE_DIR=/tmp/cache -e FSBPYR_GC=0 "$image" \
-            sh -c "$exe --version && $exe inspect --verify $exe >/dev/null && $exe inspect $exe" \
-            2>"$work/podman-$py.err")"
-        version="$(head -1 <<<"$out")"
-        python="$(field "$out" python)"
-        if [ "$version" = "$VERSION-${COMMIT:0:8}" ] && [[ "$python" == "$py".* ]]; then
-            ok "$py: $version, inspect --verify, Python $python"
-        else
-            fail "$py: '$version', Python '$python': $(tail -1 "$work/podman-$py.err")"
-        fi
-    done
-    [ -z "$pulled_image" ] || podman rmi "$pulled_image" >/dev/null 2>&1 || true
-    pulled_image=""
 fi
 
 step "el8 build (--glibc 2.28)"

@@ -1,4 +1,4 @@
-"""`make test-vm`: aarch64 apps run in a QEMU system VM whose kernel has 64 KiB pages.
+"""CI's vm-smoke jobs: aarch64 apps run in a QEMU system VM whose kernel has 64 KiB pages.
 
 fsbpyr builds for the host it runs on and CI's aarch64 runners have 4 KiB pages, so the
 page-size-dependent code (mapping and aligning the payload and the natives) is run here

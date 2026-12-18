@@ -117,7 +117,7 @@ it lacks. Install everything under "What the tests need" below before you run th
 `make test` all of it but the corpus, and `make test-corpus` the corpus. `make check-c` runs
 clang's static analyzer over the launcher's C sources and exits 1 when the analyzer has
 findings, which fails full-suite.yml's run. Every target that
-checks or tests but `make test-vm` and `make test-pythons` (every Python) takes `PYTHON=3.X`
+checks or tests but `make test-pythons` (every Python) takes `PYTHON=3.X`
 (3.12 to 3.15, on the command line only) to run on that Python's variant, but `make test-corpus`
 the default one only. The end-to-end tests
 use a cached runtime or build one, which needs clang and lld 23 or newer: the `make` targets
@@ -221,11 +221,12 @@ The tiers, from fastest to most complete:
   llvm-objdump on the host and a `make build` first (it tests that executable's builds of the
   fixtures); not part of `make test-container`. CI runs it per target and Python after the
   suite job.
-- `make test-vm`: aarch64 apps booted in a QEMU system VM (`tools/vm-smoke.py`): EL8's kernel
+- The page-size smoke test, on GitHub's arm runners (aarch64 is tested on GitHub only: owner,
+  2026-12-19): aarch64 apps booted in a QEMU system VM (`tools/vm-smoke.py`): EL8's kernel
   (64 KiB pages), which the aarch64 runners' 4 KiB kernels cannot test. 16K-page kernels are
-  not tested (owner decision 2026-10-27). It needs `qemu-system-aarch64` (TCG, no KVM; yours to install) and
-  aarch64 executables, because fsbpyr builds only for its host: `make test-vm VM_ARGS="--app
-  PATH... --run 'COMMAND => TEXT'..."` (without `VM_ARGS` it only boots the kernel) copies
+  not tested (owner decision 2026-10-27). It needs `qemu-system-aarch64` (TCG, no KVM; the jobs install `qemu-system-arm`) and
+  aarch64 executables, because fsbpyr builds only for its host: `tools/vm-smoke.py --app
+  PATH... --run 'COMMAND => TEXT'...` (without `--run` it only boots the kernel) copies
   each app into an initramfs on a pinned Debian trixie
   (or `--userland el8`, Rocky Linux 8.10) root file system, runs each command as root over the
   serial console, and fails on the wrong page size, a non-zero exit code or output without
