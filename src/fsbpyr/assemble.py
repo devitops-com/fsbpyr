@@ -88,14 +88,20 @@ def stub_digest(stub: bytes) -> str:
     return hashlib.sha256(stub + padding).hexdigest()
 
 
-def _builtin_or_frozen() -> set[str]:
-    """Modules CPython resolves before the payload (the stub embeds the same CPython build)."""
-    return {*sys.builtin_module_names, *_imp._frozen_module_names(), "_fsbpyr"}  # type: ignore[attr-defined]
+def _builtin_or_frozen(runtime: Runtime) -> set[str]:
+    """Modules CPython resolves before the payload: the stub's built-in modules, as the runtime
+    records them, else the running interpreter's (an executable's own runtime, whose stub is
+    the running interpreter), and the frozen ones. Not the built-in modules of a Python that
+    runs fsbpyr from source: python-build-standalone's builds since 20261208 (uv's CPython among
+    them) have about 40, the stub about 100."""
+    builtin = runtime.builtin_modules or sys.builtin_module_names
+    return {*builtin, *_imp._frozen_module_names(), "_fsbpyr"}  # type: ignore[attr-defined]
 
 
 def runtime_module_names(runtime: Runtime) -> frozenset[str]:
     """Modules found before the payload's: built-in and frozen ones, and the runtime's own."""
-    return frozenset({m.name for m in (*runtime.modules, *boot_modules())} | _builtin_or_frozen())
+    own = {m.name for m in (*runtime.modules, *boot_modules())}
+    return frozenset(own | _builtin_or_frozen(runtime))
 
 
 def _check_clashes(kind: str, runtime: set[str] | frozenset[str], app: list[str]) -> None:

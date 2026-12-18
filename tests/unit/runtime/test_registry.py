@@ -240,7 +240,7 @@ def test_runtimes_of_an_older_layout_are_refused(tmp_path: Path) -> None:
     _runtime().save(tmp_path / "rt")
     meta_path = tmp_path / "rt" / "runtime.json"
     meta = json.loads(meta_path.read_text())
-    assert meta["layout"] == registry.LAYOUT_VERSION == 10
+    assert meta["layout"] == registry.LAYOUT_VERSION == 11
     meta_path.write_text(json.dumps({**meta, "layout": 6}))
 
     with pytest.raises(RuntimeCacheError, match="old layout"):
@@ -392,12 +392,50 @@ def test_own_runtime_is_read_from_the_running_inode(monkeypatch: pytest.MonkeyPa
     assert registry.running_executable() == Path("/proc/self/exe")
 
 
+STUB_BUILTINS = ("_fsbpyr", "builtins", "grp", "math", "posix", "sys")
+# what python-build-standalone's builds since 20261208 (uv's CPython among them) have built in of
+# those: grp and math are shared objects there
+FEW_BUILTINS = ("builtins", "posix", "sys")
+
+
 @pytest.mark.parametrize("name", ["grp", "posix", "os", "_fsbpyr"])
-def test_app_modules_may_not_shadow_builtin_or_frozen_modules(tmp_path: Path, name: str) -> None:
+def test_app_modules_may_not_shadow_builtin_or_frozen_modules(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    monkeypatch.setattr(sys, "builtin_module_names", FEW_BUILTINS)
     clash = Module(name, f"{name}.py", ModuleKind.MODULE, code=Blob.code(b"c"), dist="x")
 
     with pytest.raises(AssemblyError, match=name):
-        build_executable(_runtime(), App("x", "x:main", modules=(clash,)), tmp_path / "x")
+        build_executable(_runtime(builtin_modules=STUB_BUILTINS),
+                         App("x", "x:main", modules=(clash,)), tmp_path / "x")  # fmt: skip
+
+
+def test_a_module_the_running_python_has_built_in_and_the_stub_has_not_is_the_apps(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys, "builtin_module_names", (*FEW_BUILTINS, "spam"))
+    own = Module("spam", "spam.py", ModuleKind.MODULE, code=Blob.code(b"c"), dist="x")
+
+    build_executable(_runtime(builtin_modules=STUB_BUILTINS),
+                     App("x", "x:main", modules=(own,), dists=(Dist("x", "x", "1"),)),
+                     tmp_path / "x")  # fmt: skip
+
+    with Executable.open(tmp_path / "x") as exe:
+        assert "spam" in {m.name for m in spec_from_payload(exe.payload).modules}
+
+
+def test_an_executables_own_runtime_has_the_running_interpreters_builtin_modules(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Runtime.from_executable records none: there the stub is the running interpreter."""
+    build_executable(_runtime(builtin_modules=STUB_BUILTINS), App("a", "a:main"), tmp_path / "a")
+    embedded = Runtime.from_executable(tmp_path / "a")
+    monkeypatch.setattr(sys, "builtin_module_names", (*FEW_BUILTINS, "spam"))
+    clash = Module("spam", "spam.py", ModuleKind.MODULE, code=Blob.code(b"c"), dist="x")
+
+    with pytest.raises(AssemblyError, match="spam"):
+        build_executable(embedded, App("b", "b:main", modules=(clash,)), tmp_path / "b")
+    assert embedded.builtin_modules == ()
 
 
 def test_runtime_from_an_executable_of_another_format_version_is_refused(tmp_path: Path) -> None:
@@ -455,6 +493,16 @@ def test_runtime_keeps_its_inputs_and_components_in_runtime_json(tmp_path: Path)
 
     meta = json.loads((tmp_path / "rt" / "runtime.json").read_text())
     assert (meta["inputs"], meta["components"]) == (INPUTS, COMPONENTS)
+    assert Runtime.load(tmp_path / "rt") == runtime
+
+
+def test_runtime_keeps_the_stubs_builtin_modules_in_runtime_json(tmp_path: Path) -> None:
+    runtime = _runtime(builtin_modules=STUB_BUILTINS)
+
+    runtime.save(tmp_path / "rt")
+
+    meta = json.loads((tmp_path / "rt" / "runtime.json").read_text())
+    assert meta["builtin_modules"] == list(STUB_BUILTINS)
     assert Runtime.load(tmp_path / "rt") == runtime
 
 

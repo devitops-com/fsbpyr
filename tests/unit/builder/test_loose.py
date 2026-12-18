@@ -6,6 +6,7 @@ import csv
 import hashlib
 import io
 import subprocess
+import sys
 import zipfile
 from collections.abc import Mapping
 from pathlib import Path
@@ -508,6 +509,25 @@ def test_an_entry_checks_only_the_command_it_names(
                                    _Runtime(), warnings=[])  # type: ignore[arg-type]  # fmt: skip
 
     assert skipped == frozenset()
+
+
+class _RecordedRuntime(_Runtime):
+    builtin_modules = ("_fsbpyr", "builtins", "math", "posix", "sys")  # as runtime.json has them
+
+
+def test_a_script_may_import_what_the_stub_has_built_in_and_the_running_python_has_not(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # python-build-standalone's builds since 20261208, uv's CPython among them, load math as a
+    # shared object: the Python that runs fsbpyr from source may have it built in or not
+    monkeypatch.setattr(sys, "builtin_module_names", ("builtins", "posix", "sys"))
+    package, project = _package(tmp_path, a_py="import math\n" + GUARD)
+    warnings: list[str] = []
+
+    skipped = check_script_imports(package, project, BuildConfig(), _site(tmp_path),
+                                   _RecordedRuntime(), warnings=warnings)  # type: ignore[arg-type]  # fmt: skip
+
+    assert (skipped, warnings) == (frozenset(), [])
 
 
 @pytest.mark.parametrize(

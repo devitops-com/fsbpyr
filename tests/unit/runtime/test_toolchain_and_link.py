@@ -127,7 +127,9 @@ def _fake_dist(tmp_path: Path) -> PbsDist:
     (root / "build" / "Modules").mkdir(parents=True)
     (root / "build" / "Modules" / "config.c").write_text(
         'struct _inittab _PyImport_Inittab[] = {\n    {"_ssl", PyInit__ssl},\n'
-        '    {"_sha2", PyInit__sha2},\n    {"math", PyInit_math},\n    {0, 0}\n};\n'
+        '    {"_sha2", PyInit__sha2},\n    {"math", PyInit_math},\n'
+        '    {"marshal", PyMarshal_Init},\n    {"builtins", NULL},\n    {"sys", NULL},\n'
+        '    {0, 0}\n};\n'
     )
     info = {
         "python_version": "3.14.8",
@@ -192,6 +194,16 @@ def test_dist_properties(tmp_path: Path) -> None:
     assert dist.bytecode_magic == b"+\x0e\r\n"
     assert dist.llvm_major == 22
     assert dist.interpreter == dist.root / "install/bin/python3.14"
+
+
+def test_the_stubs_builtin_modules_are_every_name_of_the_inittab_and_fsbpyr(
+    tmp_path: Path,
+) -> None:
+    dist = _fake_dist(tmp_path)
+
+    assert dist.builtin_modules() == ["_sha2", "_ssl", "math"]  # the extensions among them
+    assert dist.stub_builtins() == ("_fsbpyr", "_sha2", "_ssl", "builtins", "marshal", "math",
+                                    "sys")  # fmt: skip
 
 
 def test_link_inputs_cover_builtin_modules_only(tmp_path: Path) -> None:

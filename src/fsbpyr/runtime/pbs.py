@@ -24,6 +24,7 @@ from .hold import hold
 from .pins import PbsPin
 
 _INITTAB_ENTRY = re.compile(r'\{"([A-Za-z0-9_.]+)",\s*PyInit_')
+_INITTAB_NAME = re.compile(r'\{"([A-Za-z0-9_.]+)",')  # builtins, sys, marshal, _warnings too
 _LLVM_BITCODE = re.compile(r"llvm-bitcode:(\d+)\.")
 _CHUNK = 1 << 20
 _LIBZSTD = "build/lib/libzstd.a"
@@ -103,11 +104,19 @@ class PbsDist:
     def include(self) -> Path:
         return self.root / str(self.info["python_paths"]["include"])
 
+    def _inittab(self) -> str:
+        """PBS's inittab: the C source of the table libpython.a holds."""
+        return (self.root / str(self.info["build_info"]["inittab_source"])).read_text()
+
     def builtin_modules(self) -> list[str]:
         """Modules registered in the inittab that PBS compiled into libpython."""
-        inittab = (self.root / self.info["build_info"]["inittab_source"]).read_text()
         known = self.info["build_info"]["extensions"]
-        return sorted(set(_INITTAB_ENTRY.findall(inittab)) & known.keys())
+        return sorted(set(_INITTAB_ENTRY.findall(self._inittab())) & known.keys())
+
+    def stub_builtins(self) -> tuple[str, ...]:
+        """The stub's ``sys.builtin_module_names``: every name of PBS's inittab, and the
+        launcher's own ``_fsbpyr``."""
+        return tuple(sorted({*_INITTAB_NAME.findall(self._inittab()), "_fsbpyr"}))
 
 
 def link_inputs(dist: PbsDist, archive_members: set[str]) -> LinkInputs:

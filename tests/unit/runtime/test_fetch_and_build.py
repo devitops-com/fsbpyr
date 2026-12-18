@@ -272,6 +272,7 @@ def test_build_runtime_orchestrates_and_caches(
     components = {"openssl": "OpenSSL 3.5.9 29 Sep 2026", "sqlite": "3.53.1"}
     monkeypatch.setattr(pbs, "component_versions", lambda interpreter: dict(components))
     monkeypatch.setattr(pbs, "zstd_version", lambda dist: "1.5.7")
+    monkeypatch.setattr(pbs.PbsDist, "stub_builtins", lambda self: ("_fsbpyr", "math", "sys"))
     suffixes = (".cpython-314-x86_64-linux-gnu.so", ".abi3.so", ".so")
     monkeypatch.setattr(pbs, "extension_suffixes", lambda interpreter: suffixes)
     monkeypatch.setattr(registry, "find_toolchain", lambda major, explicit: Toolchain(
@@ -321,7 +322,10 @@ def test_build_runtime_orchestrates_and_caches(
     with pytest.raises(registry.RuntimeCacheError, match=r"no runtime for Python 3\.14"):
         registry.find_runtime("3.14", cache=tmp_path, baseline=other)
     assert runtime.components == {**components, "zstd": "1.5.7"}  # the launcher's libzstd.a
-    assert runtime.extension_suffixes == suffixes  # the interpreter's, not PYTHON.json's [".so"]
+    # the interpreter's suffixes, not PYTHON.json's [".so"]; the stub's built-in modules
+    assert (runtime.extension_suffixes, runtime.builtin_modules) == (
+        suffixes, ("_fsbpyr", "math", "sys"),
+    )  # fmt: skip
     assert runtime.inputs == {
         "pbs": {"release": pin.release, "name": pin.name, "sha256": pin.sha256},
         "sysroot": sysroot_pin.identity,
