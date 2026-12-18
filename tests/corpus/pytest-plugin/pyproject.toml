@@ -11,5 +11,5 @@ corpus-pytest-plugin = "corpus_pytest_plugin.cli:main"
 corpus = "corpus_pytest_plugin.plugin"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.13.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"

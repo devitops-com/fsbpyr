@@ -611,7 +611,7 @@ def test_a_command_named_as_the_signature_fails_the_build(
     (project / "pyproject.toml").write_text(
         '[project]\nname = "many"\nversion = "1.0"\nrequires-python = ">=3.12"\n'
         '[project.scripts]\nmany = "many:a"\n"many.sig" = "many:b"\n'
-        '[build-system]\nrequires = ["uv_build>=0.12.17,<0.14.0"]\nbuild-backend = "uv_build"\n')
+        '[build-system]\nrequires = ["uv_build>=0.12.17,<0.15.0"]\nbuild-backend = "uv_build"\n')
     (project / "src" / "many" / "__init__.py").write_text(
         "def a():\n    pass\ndef b():\n    pass\n")
     out = tmp_path / "many-out" / "many"
@@ -632,7 +632,7 @@ def test_a_command_link_is_checked_as_its_executable(
     (project / "pyproject.toml").write_text(
         '[project]\nname = "many"\nversion = "1.0"\nrequires-python = ">=3.12"\n'
         '[project.scripts]\none = "many:a"\ntwo = "many:b"\n'
-        '[build-system]\nrequires = ["uv_build>=0.12.17,<0.14.0"]\nbuild-backend = "uv_build"\n')
+        '[build-system]\nrequires = ["uv_build>=0.12.17,<0.15.0"]\nbuild-backend = "uv_build"\n')
     (project / "src" / "many" / "__init__.py").write_text(
         "def a():\n    pass\ndef b():\n    pass\n")
     out = tmp_path / "out" / "many"

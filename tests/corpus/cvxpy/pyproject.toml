@@ -9,7 +9,7 @@ dependencies = ["cvxpy>=1.6", "clarabel>=0.9", "scs>=3.2", "osqp>=0.6", "numpy>=
 corpus-cvxpy = "corpus_cvxpy.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.13.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"
 
 [tool.fsbpyr]

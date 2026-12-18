@@ -453,7 +453,7 @@ requires-python = "==$other_py.*"
 hello = "hello:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.13.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"
 EOF
     printf 'import sys\n\n\ndef main():\n    print(sys.version.split()[0])\n' >"$project/src/hello/__init__.py"

@@ -9,7 +9,7 @@ dependencies = ["nbformat>=5.10", "nbclient>=0.10", "ipykernel>=6.29", "ipython>
 corpus-jupyter = "corpus_jupyter.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.13.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"
 
 [tool.fsbpyr]

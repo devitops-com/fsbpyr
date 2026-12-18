@@ -9,5 +9,5 @@ dependencies = ["sympy>=1.13", "mpmath>=1.3", "gmpy2>=2.2", "python-flint>=0.7",
 corpus-sympy = "corpus_sympy.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.13.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"

@@ -9,5 +9,5 @@ dependencies = ["lmfit>=1.3", "emcee>=3.1", "numpy>=2", "scipy>=1.14"]
 corpus-fitting = "corpus_fitting.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.13.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"

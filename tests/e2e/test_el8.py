@@ -60,7 +60,7 @@ dependencies = ["cryptography=={CRYPTOGRAPHY}"]
 el8native = "el8native:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.14.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"
 """
 NATIVE_SOURCE = """\

@@ -9,5 +9,5 @@ dependencies = ["hydra-core>=1.3", "omegaconf>=2.3"]
 corpus-hydra = "corpus_hydra.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.13.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"

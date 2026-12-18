@@ -9,7 +9,7 @@ dependencies = ["xarray>=2025.1", "dask[array,distributed]>=2025.1", "zarr>=3", 
 corpus-xarray = "corpus_xarray.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.13.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"
 
 [tool.fsbpyr]
