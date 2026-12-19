@@ -652,7 +652,7 @@ installed), and 3 when a pinned file can no longer be fetched (the pin needs ren
 ## Test files
 
 The counts are the test items pytest collects (`pytest --collect-only -q -p no:cacheprovider`,
-which runs no test): 4,892 in 154 files, on x86-64 under Python 3.14, with `FSBPYR_TEST_GLIBC`
+which runs no test): 4,894 in 154 files, on x86-64 under Python 3.14, with `FSBPYR_TEST_GLIBC`
 and `FSBPYR_CORPUS_APPS` unset; per-file counts come from the test ids. They include tests that
 fail on a host that lacks what they need. Some depend on the host and the Python
 ([Cases that do not apply](#cases-that-do-not-apply)):
@@ -671,9 +671,9 @@ on the two EL8 images, and `test_el8_apps_run_on_el8` is not generated.
 | `tests/unit/builder` | 19 | 792 |
 | `tests/unit/payload` | 11 | 441 |
 | `tests/unit/runtime` | 9 | 258 |
-| `tests/integration` | 18 | 887 |
+| `tests/integration` | 18 | 889 |
 | `tests/e2e` | 45 | 1,182 |
-| All | 154 | 4,892 |
+| All | 154 | 4,894 |
 
 ### tests/unit (top level): 29 files, 945 tests
 
@@ -802,14 +802,14 @@ Writer and reader on specs from `make_spec`; edge cases from `tests/support/edge
 | [`test_sysroot.py`](../tests/unit/runtime/test_sysroot.py) | 18 | The glibc sysroots: `ar` members, symlinks kept inside, escaping entries refused, verified HTTPS downloads, RPMs extracted as debs are, `lib` and `lib64` linked into `usr` for EL8 only. |
 | [`test_toolchain_and_link.py`](../tests/unit/runtime/test_toolchain_and_link.py) | 35 | `ar` listing, clang discovery and the stub's link: static PIE, hardening flags, the sanitized variant, aarch64's outlined atomics and Cortex-A53 erratum 843419 fix, mapped paths, the frame limit, `-DFSBPYR_RUNTIME_ID`, a failed link's output. |
 
-### tests/integration: 18 files, 887 tests
+### tests/integration: 18 files, 889 tests
 
 | File | Tests | What it tests, and how |
 |---|---|---|
 | [`test_bytecode_determinism.py`](../tests/integration/test_bytecode_determinism.py) | 2 | Canonical bytecode over the real stdlib and across build processes ([Determinism checks](#determinism-checks)). |
 | [`test_check_release_el8.py`](../tests/integration/test_check_release_el8.py) | 16 | The two EL8 steps of `tools/release/check-release.sh` against a fake `gh` and `git`: no companion skips both; a draft, prerelease or latest companion, a misplaced tag, a missing asset and a failed attestation fail; a complete companion passes, and each release's stub is found where 0.26.0, 0.27.0 and later releases put it. |
 | [`test_check_release_install.py`](../tests/integration/test_check_release_install.py) | 7 | The `FSBPYR_VERIFY=1` install step of `check-release.sh`, with a stand-in `install.sh` and a fake `gh`: logged in and not, a release from before signing left out, and each wrong outcome a failure, a missing login that reads as tampering among them. |
-| [`test_download.py`](../tests/integration/test_download.py) | 27 | [`tools/release/download.sh`](../tools/release/download.sh) and [`install-uv.sh`](../tools/release/install-uv.sh) under dash with the real `curl`, against an HTTP server on 127.0.0.1 that fails with 503, cuts a download off or stops sending: each failed try reported and the next one from byte 0, no file left after 5, a try without data given up after 10 seconds (the one slow test, 16 s); curl's arguments, read by a fake `curl`: the limits, no retry or resume of its own; the installer's tarball per architecture, its directory as it was after a failed download, a digest that does not match or a tarball without `uv` or `uvx`, its scratch directory removed after a failure, only the version on stdout. Also [`downloads.yml`](../.github/workflows/downloads.yml), which runs this file on GitHub's runners, read as text, and its "Install uv" step against a fake installer and uv. |
+| [`test_download.py`](../tests/integration/test_download.py) | 29 | [`tools/release/download.sh`](../tools/release/download.sh) and [`install-uv.sh`](../tools/release/install-uv.sh) under dash with the real `curl`, against an HTTP server on 127.0.0.1 that fails with 503, cuts a download off or stops sending: each failed try reported and the next one from byte 0, no file left after 5, a try without data given up after 10 seconds (the one slow test, 16 s); curl's arguments, read by a fake `curl`: the limits, no retry or resume of its own; the installer's tarball per architecture, its directory as it was after a failed download, a digest that does not match or a tarball without `uv` or `uvx`, its scratch directory removed after a failure, only the version on stdout. Also [`downloads.yml`](../.github/workflows/downloads.yml), which runs this file on GitHub's runners, read as text, and its "Install uv" step against a fake installer and uv; and every workflow's step that runs the installer, under bash and dash with an installer that fails: the step fails, and nothing after the installer runs. |
 | [`test_el8_workflow.py`](../tests/integration/test_el8_workflow.py) | 36 | [`.github/workflows/el8.yml`](../.github/workflows/el8.yml) and `full-suite.yml`'s EL8 jobs, read as text: triggers and refs, nothing linked for a commit whose full suite failed, each stub linked once and nothing tested by el8.yml, EL8 jobs that fail the run, runners per architecture, pinned actions, write permissions in `draft` only, the companion a draft on its existing tag and not the latest; the draft job's steps also run against a fake `gh`. |
 | [`test_install.py`](../tests/integration/test_install.py) | 149 | `install.sh` from fake release assets over HTTPS on 127.0.0.1, with `HOME`, install directories and a `PATH` of chosen tools under `tmp_path`, so a test can leave out or fake `xz`, `curl`, `gh`, `uname` or `ldd`. Each installer test runs under dash, bash and busybox sh (141 of the 149); the rest test the generator and that dash and busybox parse the template. |
 | [`test_launcher_format.py`](../tests/integration/test_launcher_format.py) | 18 | `launcher/format.h` and `fsbpyr.payload.format` describe the same bytes: a C probe built with `cc` prints sizes, constants and offsets to compare. |

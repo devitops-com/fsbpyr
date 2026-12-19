@@ -130,7 +130,11 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   directory as it was, where a tarball without `uv` used to leave `uvx` there. A new workflow,
   `.github/workflows/downloads.yml`, runs both scripts on an x86-64 and an aarch64 runner: the
   real uv from GitHub, its version checked, and their tests, on request and on a push that
-  changes them.
+  changes them. The workflows' steps that install uv with `FSBPYR_UV_VERSION` (in `build.yml`,
+  `el8.yml` and `full-suite.yml`) now run the installer on a line of its own and fail when it
+  fails, and so does the step of `full-suite.yml`'s `vm-smoke` job that reads `.python-version`;
+  before, those steps passed whatever the exit status, writing what was printed, possibly
+  nothing, to `$GITHUB_ENV` or `$GITHUB_OUTPUT`.
 
 ## [0.33.0] - 2026-12-08
 

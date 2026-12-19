@@ -144,7 +144,8 @@ jobs:
         env:
           MATRIX_PYTHON: ${{ matrix.python }}
         run: |
-          echo "FSBPYR_UV_VERSION=$(sh tools/release/install-uv.sh /usr/local/bin)" >> "$GITHUB_ENV"
+          version=$(sh tools/release/install-uv.sh /usr/local/bin)
+          echo "FSBPYR_UV_VERSION=$version" >> "$GITHUB_ENV"
           uv python install "$MATRIX_PYTHON"
 
       - name: Record the toolchain

@@ -10,7 +10,8 @@ its steps; a failed download, a digest that does not match and a tarball without
 leave its directory as it was, and its scratch directory goes on every failure. A test that
 needs curl's arguments or uv's real URL has a fake curl instead. .github/workflows/downloads.yml
 runs this file on GitHub's x86-64 and aarch64 runners with the uv the installer fetched there;
-its shape and its "Install uv" step are tested at the end."""
+its shape and its "Install uv" step are tested at the end, and after them every workflow step
+that runs the installer: each fails when the installer does."""
 
 from __future__ import annotations
 
@@ -505,3 +506,70 @@ def test_the_install_step_fails_unless_the_installer_and_uv_name_the_pinned_vers
     assert (done.returncode == 0) is passes, done.stdout + done.stderr
     if status:  # nothing runs after the installer's failure
         assert not (tmp_path / "uv.log").exists()
+
+
+# --- every workflow's step that runs the installer ---------------------------------------------
+
+INSTALLER_CALL = "sh tools/release/install-uv.sh"
+RUN_KEY = re.compile(r"^        run: (?:\|\n((?:(?:          .*)?\n)+)|(.*)\n)", re.MULTILINE)
+STEP_FILES = ("GITHUB_ENV", "GITHUB_PATH", "GITHUB_OUTPUT")
+
+
+def installer_steps() -> dict[str, str]:
+    """The shell of each workflow step that runs the installer, by its workflow and the line of
+    the call (`build.yml:129`)."""
+    steps = {}
+    for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+        text = path.read_text(encoding="utf-8")
+        for run in RUN_KEY.finditer(text):
+            script = textwrap.dedent(run[1]) if run[1] is not None else f"{run[2]}\n"
+            if INSTALLER_CALL in script:
+                line = text.count("\n", 0, text.index(INSTALLER_CALL, run.start())) + 1
+                steps[f"{path.name}:{line}"] = script
+    return steps
+
+
+def installer_calls() -> list[str]:
+    """Each line of a workflow, but a comment, that runs the installer (`build.yml:129`)."""
+    return [f"{path.name}:{number}"
+            for path in sorted((ROOT / ".github/workflows").glob("*.yml"))
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+            if INSTALLER_CALL in line and not line.lstrip().startswith("#")]  # fmt: skip
+
+
+@pytest.mark.parametrize("shell", ["bash", "dash"])
+def test_every_workflow_step_that_runs_the_installer_fails_when_the_installer_fails(
+    shell: str, tmp_path: Path
+) -> None:
+    """Each step as GitHub runs it (bash -e, or sh -e in a container without bash), with an
+    installer that prints a version and exits 1: the step fails, nothing after the installer
+    runs and nothing reaches $GITHUB_ENV, $GITHUB_PATH or $GITHUB_OUTPUT. In the argument of
+    another command, `echo "FSBPYR_UV_VERSION=$(sh tools/release/install-uv.sh DIR)"`, the
+    installer's status is lost and the step goes on without uv. The installer is each step's
+    first command, so the test runs none of the step's other commands."""
+    program = requires.tool(shell)
+    steps = installer_steps()
+    assert steps and sorted(steps) == sorted(installer_calls())
+
+    for where, script in steps.items():
+        work = tmp_path / where.replace(":", "-")
+        first = next(line for line in script.splitlines()
+                     if line.strip() and not line.lstrip().startswith("#"))  # fmt: skip
+        assert INSTALLER_CALL in first, f"{where}: the step's first command is {first!r}"
+        write_program(work / "tools/release/install-uv.sh",
+                      'echo ran >> installer.log\necho "9.9.9"\nexit 1\n')  # fmt: skip
+        for tool in ("uv", "sudo", "gh"):
+            write_program(work / "bin" / tool, 'echo "$0 $*" >> calls.log\n')
+        files = {name: work / name.lower() for name in STEP_FILES}
+        for file in files.values():
+            file.touch()
+        env = {"PATH": f"{work / 'bin'}:{SYSTEM_PATH}", "HOME": str(work),
+               "RUNNER_TEMP": str(work)} | {name: str(file) for name, file in files.items()}
+
+        done = subprocess.run([program, "-e", "-c", script], cwd=work, env=env,
+                              capture_output=True, text=True, check=False)  # fmt: skip
+
+        assert done.returncode != 0, f"{where}: the step passed: {done.stdout}{done.stderr}"
+        assert (work / "installer.log").read_text() == "ran\n", where
+        assert all(file.read_text() == "" for file in files.values()), where
+        assert not (work / "calls.log").exists(), where
