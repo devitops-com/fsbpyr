@@ -32,6 +32,9 @@ class BuildConfig:
     # -m/-c/payload scripts from the app's own children: True runs them as Python (D23),
     # False runs the app in them, None (unset) refuses them (D44)
     interpreter_reexec: bool | None = None
+    # a start that names no command runs a Python file of the host, or a program on standard
+    # input, as Python, for every caller (D47); for an executable with several commands
+    python_interpreter: bool = False
     strict: bool = False  # a warning about the app, or an unlocked build, fails the build
     python: str | None = None  # "3.12": the Python to build for; None: the version rule decides
     glibc: str = DEFAULT_BASELINE  # the glibc the app is built for: "2.34", or "2.28" (EL8, D46)
@@ -39,6 +42,10 @@ class BuildConfig:
     def __post_init__(self) -> None:
         if self.fast_compression and self.best_compression:
             raise ConfigError("best-compression and fast-compression exclude each other")
+        if self.python_interpreter and self.interpreter_reexec is not True:
+            raise ConfigError("python-interpreter needs interpreter-reexec = true: a program "
+                              "run as Python starts its own helpers through sys.executable "
+                              "(-m, -c), and they are refused or run the app without it")
 
     @property
     def zstd_level(self) -> int:
@@ -150,6 +157,13 @@ CONFIG_KEYS = (
               "Boolean. true: children the app starts as Python (`-m`, `-c`, a script of the "
               "app) run as Python; false: they run the app; unset: they are refused (exit 70); "
               "as `--interpreter-reexec`."),
+    ConfigKey("python-interpreter", "python_interpreter", _flag,
+              "Boolean. true: the executable, started under a name that is none of its "
+              "commands, runs a Python file of the host (`EXE PATH [ARGUMENT...]`, PATH with "
+              "a `/`) or a program on a pipe as standard input (`EXE` alone), as `python` "
+              "does, for every caller: it is a Python interpreter (see SECURITY). For an "
+              "executable with several commands, none named like it, built with "
+              "`interpreter-reexec = true`; as `--python-interpreter`."),
 )
 _KEYS_BY_NAME = {key.name: key for key in CONFIG_KEYS}
 

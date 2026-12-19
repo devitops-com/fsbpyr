@@ -18,8 +18,10 @@ SECURITY = (
     "maintainer's machine. `fsbpyr self update` checks a release against the keys built into "
     "this executable and refuses one with no valid signature, with no fallback. Every executable "
     "checks its whole file at every start. `--signing-key` signs your own apps, and `fsbpyr "
-    "verify` checks them. The Security chapter of the wiki covers all of it, with the messages to "
-    "watch for."
+    "verify` checks them. An executable built with `--python-interpreter` runs a Python file "
+    "it is given, or a program on its standard input, for whoever may start it: a sudo rule for "
+    "it is a rule for `python`, unless the rule names one of its command links. The Security "
+    "chapter of the wiki covers all of it, with the messages to watch for."
 )
 
 # (status, meaning): what `fsbpyr` and the executables it builds exit with.

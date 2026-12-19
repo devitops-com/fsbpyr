@@ -141,6 +141,14 @@ def cli(ctx: click.Context) -> None:
                    "`-c CODE` or with a script of the app run as Python, or (--no-...) run the "
                    "app in them, for an app whose own options are named -m or -c; with "
                    "neither, they are refused (exit 70)")  # fmt: skip
+@click.option("--python-interpreter/--no-python-interpreter", default=None,
+              help="let the executable, started under a name that is none of its commands, run "
+                   "a Python file of the host (`EXE PATH [ARGUMENT...]`, PATH with a `/`) or a "
+                   "program on a pipe as standard input (`EXE` alone) as `python` does, for "
+                   "every caller: tools that hand `sys.executable` a file to run (Ansible on "
+                   "localhost) need it, and it makes the executable a Python interpreter for "
+                   "whoever may start it; for an executable with several commands, none named "
+                   "like it, and only with `--interpreter-reexec`")  # fmt: skip
 @click.option("--signing-key", metavar="KEY", type=click.Path(path_type=Path),
               help="sign the output with this `.key` file after the smoke test, writing "
                    "`OUTPUT.sig` (default: `FSBPYR_SIGNING_KEY`, else unsigned); a key that "
@@ -178,6 +186,7 @@ def build_command(  # noqa: PLR0913  click passes every option by name
     best_compression: bool | None,
     hints: bool | None,
     interpreter_reexec: bool | None,
+    python_interpreter: bool | None,
     signing_key: Path | None,
     smoke: bool | None,
     smoke_args_text: str | None,
@@ -235,6 +244,7 @@ def build_command(  # noqa: PLR0913  click passes every option by name
             fast_compression=fast_compression,
             best_compression=best_compression,
             interpreter_reexec=interpreter_reexec,
+            python_interpreter=python_interpreter,
         )
         loaded = (loaded if config.requirements == requirements  # the settings may name the
                   else Project.load(project, config.requirements))  # lock source  # fmt: skip
