@@ -18,8 +18,7 @@ runs a command changes its meaning:
   runs as ``python PATH ARGUMENT...`` runs it.
 - ``<exe>`` alone with a pipe or a socket as standard input, what a parent that hands a
   program over gives: the program is read from it, as ``python`` reads it. A terminal,
-  ``/dev/null`` and a file get the usage (no interactive interpreter; a start by cron or a
-  service manager is not taken for a program).
+  ``/dev/null`` and a file get the usage (no interactive interpreter).
 
 Nothing else of CPython's command line is taken: an option before PATH, ``-``, ``-m`` and
 ``-c`` end with the usage as before. ``-m``, ``-c`` and the scripts of the payload stay what
