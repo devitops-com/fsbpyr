@@ -34,8 +34,9 @@
 # clang/lld 22 only (SEC-4). The toolchain is LLVM's release tarball for the host's
 # architecture that tools/release/llvm23 names (version, then the sha256 of the x86-64 and of
 # the aarch64 tarball); it is downloaded once into fsbpyr's cache,
-# ${XDG_CACHE_HOME:-~/.cache}/fsbpyr/toolchains, and the bootstrap fails if its sha256
-# differs. FSBPYR_LLVM23=0 links with a clang/lld 23 or newer on PATH instead.
+# ${XDG_CACHE_HOME:-~/.cache}/fsbpyr/toolchains, in up to 5 tries (tools/release/download.sh),
+# and the bootstrap fails if its sha256 differs. FSBPYR_LLVM23=0 links with a clang/lld 23 or
+# newer on PATH instead.
 # FSBPYR_LLVM23_URL replaces the download URL (tests).
 # FSBPYR_BOOTSTRAP=podman builds in the container on Debian trixie too. Linux x86-64 and
 # aarch64 hosts build for themselves (no cross builds).
@@ -151,7 +152,7 @@ llvm23() {
         mkdir -p "$cache"
         tmp="$(mktemp -d "$cache/.fetch.XXXXXX")"
         say "Fetching clang/lld $version ($url)" >&2  # stdout is the clang (--llvm23)
-        curl -fsSL --retry 3 -o "$tmp/llvm.tar.zst" "$url" \
+        sh tools/release/download.sh "$url" "$tmp/llvm.tar.zst" \
             || { rm -rf "$tmp"; die "cannot download $url"; }
         echo "$sha256  $tmp/llvm.tar.zst" | sha256sum -c --status - \
             || { rm -rf "$tmp"; die "sha256 of $url is not the $sha256 of tools/release/llvm23"; }

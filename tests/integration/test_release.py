@@ -1255,13 +1255,15 @@ def test_the_image_is_pinned_by_digest_in_the_workflow_and_the_containerfile() -
         for path in (
             ".github/workflows/build.yml",
             ".github/workflows/full-suite.yml",
+            ".github/workflows/downloads.yml",
             "Containerfile",
         )
     }
 
     # build and reproduce (REP-2) use the image; the suite and corpus jobs and the EL8 jobs in a
-    # container (el8-stub, el8-build, el8-tests, el8-corpus); and the Containerfile once
-    assert [len(found) for found in pins.values()] == [2, 6, 1], pins
+    # container (el8-stub, el8-build, el8-tests, el8-corpus); the downloads job; and the
+    # Containerfile once
+    assert [len(found) for found in pins.values()] == [2, 6, 1, 1], pins
     assert len({digest for found in pins.values() for digest in found}) == 1  # the same digest
     for path in pins:
         text = (ROOT / path).read_text(encoding="utf-8")
@@ -1436,6 +1438,9 @@ def test_the_containerfile_installs_the_pinned_uv_for_both_architectures() -> No
     assert f"ARG UV_SHA256_AMD64={sha_x86_64}\n" in containerfile
     assert f"ARG UV_SHA256_ARM64={sha_aarch64}\n" in containerfile
     assert "uv-aarch64-unknown-linux-gnu" in containerfile and "sha256sum -c" in containerfile
+    # downloaded in up to 5 tries, by the script of the checkout that is the build's context
+    assert "COPY tools/release/download.sh /tmp/download.sh\n" in containerfile
+    assert "&& sh /tmp/download.sh \\\n" in containerfile and "curl -" not in containerfile
 
 
 def _watch_env(tmp_path: Path, *, uv: str, image: str) -> tuple[Path, dict[str, str]]:
@@ -1756,6 +1761,19 @@ def test_bootstrap_fails_when_the_tarball_does_not_match_its_sha256(tmp_path: Pa
     assert list((tmp_path / "cache/fsbpyr/toolchains").iterdir()) == []  # nothing kept
 
 
+def test_bootstrap_fails_when_the_tarball_cannot_be_downloaded_in_5_tries(tmp_path: Path) -> None:
+    root, tarball, env = _llvm23_repo(tmp_path)
+    tarball.unlink()
+
+    result = run_script(["bash", str(root / "tools/bootstrap.sh"), "--llvm23"], env)
+
+    assert result.returncode == 1
+    assert f"download.sh: try 5 of 5 failed (curl exit status 37): file://{tarball}" in (
+        result.stderr)
+    assert f"ERROR: cannot download file://{tarball}\n" in result.stderr
+    assert list((tmp_path / "cache/fsbpyr/toolchains").iterdir()) == []  # nothing kept
+
+
 def _runtime_build_call(tmp_path: Path) -> str:
     calls = (tmp_path / "uv.log").read_text(encoding="utf-8").splitlines()
     return next(c for c in calls if "runtime build" in c)
@@ -1989,97 +2007,12 @@ def test_the_release_xz_uses_the_filter_of_the_targets_architecture(
     assert calls == [f"{filter_option} --lzma2=preset=9e --threads=1 --keep dist/fsbpyr-3.12"]
 
 
-UV_RELEASE_URL = "https://github.com/astral-sh/uv/releases/download"
-
-
-def uv_installer_env(tmp_path: Path, arch: str) -> tuple[dict[str, str], str]:
-    """A PATH with a uname that says ``arch`` and a curl that 'downloads' a tarball of fake uv
-    and uvx; returns the environment and the sha256 of that tarball."""
-    import io  # noqa: PLC0415
-    import tarfile  # noqa: PLC0415
-
-    name = f"uv-{arch}-unknown-linux-gnu"
-    buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
-        for tool in ("uv", "uvx"):
-            data = f"#!/bin/sh\necho {tool} for {arch}\n".encode()
-            info = tarfile.TarInfo(f"{name}/{tool}")
-            info.size, info.mode = len(data), 0o755
-            archive.addfile(info, io.BytesIO(data))
-    tarball = tmp_path / "served.tar.gz"
-    tarball.write_bytes(buffer.getvalue())
-    write_program(tmp_path / "bin" / "uname", f'echo "{arch}"\n')
-    write_program(
-        tmp_path / "bin" / "curl",
-        'while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; http*) url="$1" ;; esac;'
-        ' shift; done\n'
-        f'echo "$url" >> "{tmp_path}/curl.log"\ncp "{tarball}" "$out"\n',
-    )
-    return {"PATH": f"{tmp_path / 'bin'}:/usr/bin:/bin"}, hashlib.sha256(
-        tarball.read_bytes()).hexdigest()  # fmt: skip
-
-
-def installer_copy(tmp_path: Path, version: str, x86_64: str, aarch64: str) -> Path:
-    """tools/release/install-uv.sh next to a uv.version of the test's."""
-    tools = tmp_path / "tools"
-    tools.mkdir()
-    shutil.copy(ROOT / "tools/release/install-uv.sh", tools)
-    (tools / "uv.version").write_text(f"{version} {x86_64} {aarch64}\n")
-    return tools / "install-uv.sh"
-
-
-@pytest.mark.parametrize("arch", ["x86_64", "aarch64"])
-def test_install_uv_fetches_the_tarball_of_the_machines_architecture_and_checks_its_digest(
-    arch: str, tmp_path: Path
-) -> None:
-    env, digest = uv_installer_env(tmp_path, arch)
-    other = "0" * 64
-    script = installer_copy(tmp_path, "9.9.9", *((digest, other) if arch == "x86_64"
-                                                  else (other, digest)))
-    dash = requires.tool("dash")
-
-    done = run_script([dash, str(script), str(tmp_path / "out" / "bin")], env)
-
-    assert done.returncode == 0, done.stderr
-    assert done.stdout == "9.9.9\n"  # what FSBPYR_UV_VERSION is set to
-    assert (tmp_path / "curl.log").read_text() == (
-        f"{UV_RELEASE_URL}/9.9.9/uv-{arch}-unknown-linux-gnu.tar.gz\n")
-    assert sorted(p.name for p in (tmp_path / "out" / "bin").iterdir()) == ["uv", "uvx"]
-    assert os.access(tmp_path / "out" / "bin" / "uv", os.X_OK)
-
-
-@pytest.mark.parametrize("arch", ["x86_64", "aarch64"])
-def test_install_uv_refuses_a_tarball_that_does_not_match_the_digest_of_its_architecture(
-    arch: str, tmp_path: Path
-) -> None:
-    env, digest = uv_installer_env(tmp_path, arch)
-    # the other architecture's digest is the right one for the tarball: the wrong column fails
-    script = installer_copy(tmp_path, "9.9.9", *(("1" * 64, digest) if arch == "x86_64"
-                                                  else (digest, "1" * 64)))
-    dash = requires.tool("dash")
-
-    done = run_script([dash, str(script), str(tmp_path / "out")], env)
-
-    assert done.returncode != 0 and "FAILED" in done.stderr
-    assert not (tmp_path / "out").exists()  # nothing unpacked
-
-
-def test_install_uv_has_no_uv_for_another_architecture(tmp_path: Path) -> None:
-    env, digest = uv_installer_env(tmp_path, "riscv64")
-    script = installer_copy(tmp_path, "9.9.9", digest, digest)
-
-    done = run_script(["/bin/sh", str(script), str(tmp_path / "out")], env)
-
-    assert done.returncode == 1 and "no uv is pinned for riscv64" in done.stderr
-
-
-def test_install_uv_takes_one_directory(tmp_path: Path) -> None:
-    assert run_script(["/bin/sh", str(ROOT / "tools/release/install-uv.sh")], {}).returncode == 2
+# install-uv.sh itself, and the download.sh it uses: tests/integration/test_download.py.
 
 
 def test_the_workflows_install_uv_with_the_script_and_not_the_x86_64_tarball() -> None:
     """The pinned uv, checked by its SHA-256; never uv's own installer, which is not pinned."""
-    for name in ("build.yml", "full-suite.yml", "attest-example.yml"):
+    for name in ("build.yml", "full-suite.yml", "attest-example.yml", "downloads.yml"):
         workflow = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
         assert "uv-x86_64-unknown-linux-gnu" not in workflow, name
         assert "sh tools/release/install-uv.sh" in workflow, name

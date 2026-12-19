@@ -21,7 +21,7 @@ Repository: <https://github.com/devitops-com/fsbpyr>
 | [`spikes/`](../spikes) | experiments of Phases 0 and 9, kept for reference |
 | [`Makefile`](../Makefile) | every developer task (`make help`) |
 | [`Containerfile`](../Containerfile) | the Debian trixie image for bootstrap and tests on other hosts |
-| [`.github/workflows/`](../.github/workflows) | CI: the full suite, release build and reproduction, release, upstream watch, an attestation example for apps, and `el8.yml`, which links a release's glibc 2.28 (EL8) stubs and leaves them in a draft of the companion release `el8-vX.Y.Z` |
+| [`.github/workflows/`](../.github/workflows) | CI: the full suite, release build and reproduction, release, upstream watch, the test of the shell's downloads from GitHub (`downloads.yml`), an attestation example for apps, and `el8.yml`, which links a release's glibc 2.28 (EL8) stubs and leaves them in a draft of the companion release `el8-vX.Y.Z` |
 
 ## Documents in `docs/`
 
