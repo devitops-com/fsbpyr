@@ -652,7 +652,7 @@ installed), and 3 when a pinned file can no longer be fetched (the pin needs ren
 ## Test files
 
 The counts are the test items pytest collects (`pytest --collect-only -q -p no:cacheprovider`,
-which runs no test): 4,863 in 153 files, on x86-64 under Python 3.14, with `FSBPYR_TEST_GLIBC`
+which runs no test): 4,905 in 156 files, on x86-64 under Python 3.14, with `FSBPYR_TEST_GLIBC`
 and `FSBPYR_CORPUS_APPS` unset; per-file counts come from the test ids. They include tests that
 fail on a host that lacks what they need. Some depend on the host and the Python
 ([Cases that do not apply](#cases-that-do-not-apply)):
@@ -667,13 +667,13 @@ on the two EL8 images, and `test_el8_apps_run_on_el8` is not generated.
 | Layer | Files | Tests |
 |---|---|---|
 | `tests/unit` (top level) | 29 | 945 |
-| `tests/unit/boot` | 23 | 387 |
-| `tests/unit/builder` | 19 | 792 |
+| `tests/unit/boot` | 24 | 411 |
+| `tests/unit/builder` | 20 | 800 |
 | `tests/unit/payload` | 11 | 441 |
 | `tests/unit/runtime` | 9 | 258 |
 | `tests/integration` | 17 | 858 |
-| `tests/e2e` | 45 | 1,182 |
-| All | 153 | 4,863 |
+| `tests/e2e` | 46 | 1,192 |
+| All | 156 | 4,905 |
 
 ### tests/unit (top level): 29 files, 945 tests
 
@@ -709,7 +709,7 @@ on the two EL8 images, and `test_el8_apps_run_on_el8` is not generated.
 | [`test_vm_smoke.py`](../tests/unit/test_vm_smoke.py) | 29 | `tools/vm-smoke.py` without a VM ([The page-size smoke test](#the-page-size-smoke-test)): the pins file, the cpio writer and initramfs, the RPM reader, failing or mismatching downloads, console parsing and checks, the QEMU and kernel command lines, `/init`'s log level, a QEMU that exits at once. |
 | [`test_wiki.py`](../tests/unit/test_wiki.py) | 54 | The wiki's pages and `tools/wiki/`: every link of `wiki/*.md` has its target, the published form of a page, the import graphs the build draws, how publishing treats the wikis' history, and the messages, refusal and pinned keys that [User-Security](User-Security.md) shows against the code. The PDFs need pandoc and LuaLaTeX and are not built here (`make wiki-build`). |
 
-### tests/unit/boot: 23 files, 387 tests
+### tests/unit/boot: 24 files, 411 tests
 
 Most build an app with `FAKE_RUNTIME` and run the boot code in-process through the `boot`
 fixture ([Configuration and conftests](#configuration-and-conftests)). `test_fixups.py`,
@@ -727,6 +727,7 @@ fixture ([Configuration and conftests](#configuration-and-conftests)). `test_fix
 | [`test_fs_packages.py`](../tests/unit/boot/test_fs_packages.py) | 18 | fs-packages: files on disk before their code runs, code from the payload, resources as directories, extracted once per process (a `find_spec` before the import included), rechecked on import; a child started with a module's file in the native cache's site is a helper interpreter, for each setting (`boot.run()`), and the app's argument where no cache can be found. |
 | [`test_gc.py`](../tests/unit/boot/test_gc.py) | 25 | The app cache's collector (`_fsbpyr_rt.gc`): what it removes and never touches, one run at a time, the marker, a tree taken during collection (`tests/support/cache.py`'s `take`). |
 | [`test_init_module.py`](../tests/unit/boot/test_init_module.py) | 3 | `pkg.__init__` imports as a module of its own (`from .__init__ import x`), as in a venv. |
+| [`test_interpreter.py`](../tests/unit/boot/test_interpreter.py) | 24 | `_fsbpyr_rt.interpreter` (`python-interpreter`, D47) on its own and through `_fsbpyr_boot._command`: the build information's key; a path with a `/` run as `python` runs it (`sys.argv`, `sys.path[0]` through a symlink, `__file__` not collapsed, `__loader__`, `__cached__`); a program on a pipe and on a socket; a terminal, `/dev/null`, a file and a closed descriptor 0 not read; a word, an option, `-`, `-m` and `-c` taking no program; a missing file and a directory ending with 2, a syntax error with 1 and no frame of the module; the usage's second line only with the setting; a command still winning; without the setting the usage, and the module never imported. |
 | [`test_links_names.py`](../tests/unit/boot/test_links_names.py) | 4 | `_fsbpyr_rt.links`: a command name with a directory part (`../../evil`, `a/b`, `..`, `.`) makes no link. |
 | [`test_mp.py`](../tests/unit/boot/test_mp.py) | 40 | `_fsbpyr_rt.mp`: multiprocessing's re-execution command lines (spawn, forkserver, resource tracker) accepted only from children of the same executable with the same ids, never evaluated. One test fails by design under user-mode QEMU. |
 | [`test_native.py`](../tests/unit/boot/test_native.py) | 36 | `_fsbpyr_rt.native`, with `dlopen` faked: cache directory precedence, extension specs, a closure extracted once, damaged or symlinked cached files, unwritable caches, unsafe app names, bundled libraries by file name; a refused cache directory (`CacheRefused`) ending the start with exit 70 while other extraction failures stay errors, whatever their message; the `--fs-package` note. |
@@ -742,7 +743,7 @@ fixture ([Configuration and conftests](#configuration-and-conftests)). `test_fix
 | [`test_warning_frames.py`](../tests/unit/boot/test_warning_frames.py) | 3 | Import-time warnings with `stacklevel >= 2` name the importing module and show the payload file's source line. |
 | [`test_way.py`](../tests/unit/boot/test_way.py) | 27 | A cache root's way from `/` (`gc.way_problem`): owners and write permissions, sticky directories, symlinks, `..`, user namespaces, mapped uids, a walk that leaves a sticky directory (a symlink's absolute target, `..` back to it or above); the tool's cache and the collector refuse an untrusted way. |
 
-### tests/unit/builder: 19 files, 792 tests
+### tests/unit/builder: 20 files, 800 tests
 
 The build pipeline in-process, on trees made in `tmp_path`: fake site-packages, synthetic ELF
 objects from `tests/support/elf.py`, local distributions, the `foreign` fixture's hand-written
@@ -764,6 +765,7 @@ locks, fake `uv` scripts and the uv command lines a plan records.
 | [`test_natives.py`](../tests/unit/builder/test_natives.py) | 44 | `fsbpyr.natives` and `fsbpyr.elf` on synthetic ELF objects and two host binaries: dynamic sections, RPATH and RUNPATH as ld.so applies them, libraries by name, unresolved libraries, symbol versions, malformed input. |
 | [`test_pipenv.py`](../tests/unit/builder/test_pipenv.py) | 55 | `fsbpyr.pipenv` on `foreign/pipenv`: the `default` section, markers, hashes, unpinned versions refused, git, path and file entries (a local file keeps its hash and `--require-hashes`, two different hashes are refused), other indexes, the stale-lock check, `_meta.requires` (two tests marked `version_rule`), the lock's rank, a Python-less directory as a tool binary. |
 | [`test_project_and_staging.py`](../tests/unit/builder/test_project_and_staging.py) | 76 | `fsbpyr.project` (discovery, lock source priority, settings, `glibc` among them) and `fsbpyr.staging` (uv commands per lock source, wheels for the baseline's platform, workspaces, `SOURCE_DATE_EPOCH`, pinned requirement lines, the source tree left as found). |
+| [`test_python_interpreter.py`](../tests/unit/builder/test_python_interpreter.py) | 8 | `python-interpreter` on the build side: refused without `interpreter-reexec = true` (unset and false), the option pair over the key, one command and an output named like a command (with `.py` too) refused with their messages, `python_interpreter` in build_info only when chosen. |
 | [`test_scan.py`](../tests/unit/builder/test_scan.py) | 48 | `fsbpyr.scan` on snippets: reads relative to `__file__` (in a command's main guard when asked; not existence checks, nor a script starting a sibling through `sys.executable`, though a package doing so is), libraries opened by a literal name. |
 | [`test_single_script.py`](../tests/unit/builder/test_single_script.py) | 20 | One script as the project: `.py` or extensionless `uv run` scripts, the import closure, one PEP 723 block, the directory's other files ignored, a script lock locking the build, nothing written beside it. |
 | [`test_system_report.py`](../tests/unit/builder/test_system_report.py) | 21 | `fsbpyr.system`: what the target must provide beyond glibc, each target's manylinux_2_34 and manylinux_2_28 floors (libstdc++, CXXABI, GCC, zlib), and the warnings. |
@@ -824,7 +826,7 @@ Writer and reader on specs from `make_spec`; edge cases from `tests/support/edge
 | [`test_upstream_watch.py`](../tests/integration/test_upstream_watch.py) | 4 | `tools/upstream-watch.sh` against a fake `gh` serving python-build-standalone releases: up to date, a newer release opening or updating an issue, no release with the archive. |
 | [`test_worker_venvs.py`](../tests/integration/test_worker_venvs.py) | 10 | [`worker_venvs.py`](../tests/support/worker_venvs.py) on real pytest runs with three workers: each in an environment of its own, subprocesses included, removed after the run, and a worker in anything else stopping the run. The runs leave out `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX`, so the `.pyc` a first import writes is where the test looks, whatever the suite runs under. |
 
-### tests/e2e: 45 files, 1,182 tests
+### tests/e2e: 46 files, 1,192 tests
 
 | File | Tests | What it tests, and how |
 |---|---|---|
@@ -860,6 +862,7 @@ Writer and reader on specs from `make_spec`; edge cases from `tests/support/edge
 | [`test_pid1.py`](../tests/e2e/test_pid1.py) | 3 | An app as process 1 of a PID namespace (`unshare --user --map-root-user --pid --fork --mount-proc`, else `podman run` of `debian:13`): SIGTERM ends it with 143 unless it has its own handler; not as process 1 it dies of the signal. |
 | [`test_pipfile_lock.py`](../tests/e2e/test_pipfile_lock.py) | 8 | `foreign/pipenv`: builds from the lock's `default` section, a stale lock warns (an error with `--strict`), a changed hash fails (a local `file` entry's too), a file entry with a hash or without one and the lock's `hashed`, a Python-less directory builds the tool. |
 | [`test_portability.py`](../tests/e2e/test_portability.py) | 35 | `hello`, `heavy`, `heavy-pip` and `compat` in each image with `podman run --network=none`, with `FSBPYR_SELFTEST=natives` and the reported libraries and glibc against `llvm-objdump`; `test_el8_apps_run_on_el8` (two items) runs glibc 2.28 builds of `hello` and a cryptography app (prebuilt `hello-el8` and `native-el8`, else built) on `rockylinux:8` and `almalinux:8`. Marked `podman`. |
+| [`test_python_interpreter.py`](../tests/e2e/test_python_interpreter.py) | 10 | The `multi` fixture built with `--interpreter-reexec --python-interpreter`: a file of the host run with its arguments and status, also from `/bin/sh -c` as Ansible starts it, a program on a pipe; a directory ending with 2 and a zip file with a syntax error and 1, neither run; `/dev/null` and a word get the usage with its second line; a command through its link and as `multi COMMAND` still runs with a file as its argument; a build without the setting runs no file. |
 | [`test_read_failures.py`](../tests/e2e/test_read_failures.py) | 7 | The launcher's blob reads out of memory through `probes/reads.c` (`ZSTD_createDCtx`, `ZSTD_decompress`, `ZSTD_decompressStream`, `lzma_stream_buffer_decode` and `madvise` wrapped): every compressed codec's read or stream that the wrapped function serves fails with `ENOMEM` or `FSB_STREAM_MEMORY`, pieces on helper threads too, and corrupt data stays corrupt when dropping the payload's pages fails; a stub linked with `probes/no_context.c` starts out of memory with `out of memory`, not `corrupt startup module`. |
 | [`test_restore.py`](../tests/e2e/test_restore.py) | 13 | The cache sync's writers through `probes/restore.c` (`renameat`, `linkat`, `pthread_create`, `pwrite` wrapped): whole files, helper threads, unnamed files linked or renamed into place, the thread limit, the first failure in path order, a full disk under a leaf of a pooled file and of one in pieces; `fsb_cache_safe` (`restore --safe`) against the payload reader's rule on every path of up to four characters of `a`, `.`, `/`, a backslash and NUL. |
 | [`test_runtime_app.py`](../tests/e2e/test_runtime_app.py) | 92 | Small apps from `build_app`, mostly marked `sanitized`: exit codes, tracebacks, signals, set-gid refusal, the whole-file check, damaged records, unsafe paths, resource limits (the file-size one also on zstd pieces), the block cache, an owner's set-uid start, the payload on a 64 KiB boundary, `stubs/_fsbpyr.pyi` against the module. |
@@ -955,7 +958,7 @@ libFuzzer compares with `-rss_limit_mb`.
 | `foreign` | Locks of other tools, as its README explains: hand-written `poetry2`, `poetry1`, `poetry1-unpackaged`, `poetry-legacy`, `pdm` and `pipenv` (a directory of scripts with a `Pipfile` and its lock), each depending on click and rich, on colorama for Windows only, on packaging in the extra `fancy` and on iniconfig in a dev group; and `poetry2-extras`, which Poetry 2.5.1 wrote, with the extras `fancy` and `plain`. | `tests/unit/builder/test_foreign.py`, `tests/unit/builder/test_pipenv.py`, `test_build.py`, `test_scripts.py`, `test_pipfile_lock.py` |
 | `heavy` | A light CLI with heavy native dependencies: numpy, orjson, cryptography, pydantic, onnxruntime. | `test_natives.py`, `test_portability.py` |
 | `mp` | Multiprocessing start methods re-executing the binary; also a payload script started through `sys.executable` (`mp/scripts/`), `sys.argv[0]`, the restart idiom and a missing module. | `test_compat.py` |
-| `multi` | Two console scripts, `multi-alpha` and `multi-beta`, built as one multi-command executable. | `test_multicall.py`, `test_el8_use_cases.py` |
+| `multi` | Two console scripts, `multi-alpha` and `multi-beta`, built as one multi-command executable. | `test_multicall.py`, `test_el8_use_cases.py`, `test_python_interpreter.py` |
 | `native` | Two small native dependencies, orjson and markupsafe, for the VM smoke test of `tools/vm-smoke.py`. | No test file: the VM smoke jobs of [`full-suite.yml`](../.github/workflows/full-suite.yml), `vm-smoke` and `el8-vm-smoke`, build it and run it with `tools/vm-smoke.py` |
 | `plugins` | A host and two plugin distributions: entry points and a PEP 420 namespace. | `test_corpus.py` |
 | `scripts` | The layout of `uv init --no-package`: `main.py`, `utils.py` and a `helpers` package, no build system. | `test_scripts.py` |

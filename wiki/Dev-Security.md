@@ -44,7 +44,9 @@ python-build-standalone release.
   anywhere in the file.
 - **Other local users** who can write where the cache is, or who can redirect the path to it.
 - **A caller with no right to run Python:** a shell, script or sudo rule that runs the app
-  with arguments crafted to look like multiprocessing or interpreter re-exec.
+  with arguments crafted to look like multiprocessing or interpreter re-exec. An executable
+  built with `python-interpreter` (D47) is not protected from such a caller
+  ([Python files of the host](#python-files-of-the-host)).
 - **A caller that chooses the environment of a privileged process.**
 
 ### Out of scope
@@ -101,7 +103,7 @@ these numbers); the sections below have the details.
 | D19 | Corrupt code objects: every code blob is a checksummed zstd frame, required by readers, so `marshal.loads` never sees damaged bytes ([Code blobs are checksummed](#code-blobs-are-checksummed)) | `fsb_zstd_frame_ok` in [`launcher/payload.c`](../src/fsbpyr/launcher/payload.c); [`payload/writer.py`](../src/fsbpyr/payload/writer.py) and [`payload/reader.py`](../src/fsbpyr/payload/reader.py) |
 | D20 | Another user planting a runtime or stub: a private cache root, and private directories below an app's ([build inputs](#fsbpyrs-own-cache-and-the-build-inputs)), runtime digests checked on load; a glibc 2.28 stub in `downloads/` has only the directory and its runtime id ([Known limits](#known-limits)) | `secure_directory`, `Runtime.load` in [`runtime/registry.py`](../src/fsbpyr/runtime/registry.py), `stub_for` in [`runtime/stubs.py`](../src/fsbpyr/runtime/stubs.py) |
 | D22 | A caller pretending to be multiprocessing: exact command lines, decoded never executed, from a parent that is this executable with the same ids ([below](#multiprocessing-children-and-helper-interpreters)) | [`_fsbpyr_rt/mp.py`](../src/fsbpyr/boot/_fsbpyr_rt/mp.py) |
-| D23, D44 | The same for helper interpreters (`-m`, `-c`, a `.py` file of the app), run only with `--interpreter-reexec` but for the app's own command scripts ([below](#multiprocessing-children-and-helper-interpreters)) | [`_fsbpyr_rt/reexec.py`](../src/fsbpyr/boot/_fsbpyr_rt/reexec.py), `is_sibling` in [`_fsbpyr_rt/commands.py`](../src/fsbpyr/boot/_fsbpyr_rt/commands.py) |
+| D23, D44 | The same for helper interpreters (`-m`, `-c`, a `.py` file of the app), run only with `--interpreter-reexec` but for the app's own command scripts ([below](#multiprocessing-children-and-helper-interpreters)); with `python-interpreter` (D47) a start that names no command runs a file of the host or a piped program for any caller ([below](#python-files-of-the-host)) | [`_fsbpyr_rt/reexec.py`](../src/fsbpyr/boot/_fsbpyr_rt/reexec.py), `is_sibling` in [`_fsbpyr_rt/commands.py`](../src/fsbpyr/boot/_fsbpyr_rt/commands.py), [`_fsbpyr_rt/interpreter.py`](../src/fsbpyr/boot/_fsbpyr_rt/interpreter.py) |
 | D45 | Another user denying a user's starts through the instance limit ([The instance limit](#the-instance-limit)) | `fsb_hold_slot` in [`launcher/slots.c`](../src/fsbpyr/launcher/slots.c) |
 | D31 | A changed executable: the whole file is checked against the digest in its trailer before anything else is read ([integrity check](#the-whole-file-integrity-check)) | `fsb_check_integrity` in [`launcher/integrity.c`](../src/fsbpyr/launcher/integrity.c) |
 | D41 | A privileged start ([Privileged starts are refused](#privileged-starts-are-refused)) | `main` in [`launcher/main.c`](../src/fsbpyr/launcher/main.c) |
@@ -291,7 +293,8 @@ A child that multiprocessing, joblib or Jupyter starts as an interpreter starts 
   path beside it, and for an fs-package one below the native cache's site, but only where a
   payload module says it lives (`_script_module`), so a host file is never run: the script's code
   comes from the payload, never from the file extracted there. Only a child that passes the same parent check counts: a shell, a script or a sudo
-  rule gets the app, so a sudo rule for the app never hands out an interpreter. With
+  rule gets the app, so a sudo rule for the app never hands out an interpreter (but for an
+  executable built with `python-interpreter`: [below](#python-files-of-the-host)). With
   `interpreter-reexec = true` the child runs the module, code or script (a script from the
   payload); with `false` it gets the app; unset, a child that `asks_for_python` exits 70 with the
   `refusal` message, as running the app would start it again and again. The exception, the script
@@ -311,6 +314,40 @@ A child that multiprocessing, joblib or Jupyter starts as an interpreter starts 
 
 [`tests/unit/boot/test_mp.py`](../tests/unit/boot/test_mp.py) and
 [`tests/unit/boot/test_reexec.py`](../tests/unit/boot/test_reexec.py) cover the first two.
+
+### Python files of the host
+
+An executable of several commands built with `python-interpreter` (D47) is a Python interpreter
+for every caller, in two forms only. `_command` in
+[`_fsbpyr_boot.py`](../src/fsbpyr/boot/_fsbpyr_boot.py) takes a start that names no command
+(`commands.find` returns `None`), after every check above, and only when `build_info` holds the
+key; [`_fsbpyr_rt/interpreter.py`](../src/fsbpyr/boot/_fsbpyr_rt/interpreter.py) then runs
+`<exe> PATH [ARGUMENT...]`, PATH holding a `/`, as `python PATH` runs it, or `<exe>` alone when
+descriptor 0 is a FIFO or a socket (`_piped_stdin`), the program read from it. No parent, uid
+or environment variable is read: Ansible starts `sys.executable` through `/bin/sh -c`, and with
+become behind `sudo -u USER /bin/sh -c`, so the parent is a shell, the processes above a become
+shell belong to another user, whose `/proc/<pid>/exe` an unprivileged become user cannot read,
+and an ancestor that can be read proves nothing, since whoever may start the app may be that
+ancestor.
+
+- **What it gives up:** a caller with no right to run Python
+  ([Attackers in scope](#attackers-in-scope)). A sudo rule that names the executable and lets
+  the caller choose the arguments, or allows none (the program then comes on standard input), is
+  a rule for `python`. A rule for a command's link allows that command alone only with fixed
+  arguments: `_restart` turns `LINK EXE FILE`, EXE any path of this executable
+  (`/proc/self/exe` is one), into a start under EXE's name before the commands are chosen
+  ([the restart idiom](Dev-Boot-Modules.md#sysargv0-and-the-restart-idiom)), and FILE runs.
+- **What stays:** a start under a command's name otherwise runs that command (`find` reads the
+  name first); `-m`, `-c` and payload scripts stay `reexec`'s, parent checked, and the build
+  requires `interpreter-reexec = true` (`BuildConfig`), so the app's own children run as Python
+  rather than being refused; a privileged start exits 70 in the launcher before Python runs
+  (D41); the instance limit bounds a program that starts `sys.executable` again and again
+  (D45); `PYTHON*` stays ignored but `PYTHONUNBUFFERED` (D14), and nothing in the environment
+  turns the setting on.
+- **What is not read:** a terminal, `/dev/null`, a regular file or no descriptor 0 as standard
+  input, an option before PATH, `-`, and a word without a `/` get the usage and exit 2, so a
+  mistyped command never runs a file of the working directory, and a start without standard
+  input never reads the launcher's own file.
 
 ### Scripts and the files beside the executable
 
@@ -518,6 +555,9 @@ build code; dependencies are out of scope.
 - **Privileged uses are refused.** `setcap cap_net_bind_service+ep app` and set-gid deployments
   stop working (a set-uid file run by its owner starts). A fixed root-owned cache ignoring
   `FSBPYR_*`, XDG and `HOME` would allow them, but was not chosen: a second cache policy.
+- **An executable built with `python-interpreter` is a Python interpreter** for whoever may
+  start it (D47, [Python files of the host](#python-files-of-the-host)): a sudo rule for it is a
+  rule for `python` unless it names a command's link with fixed arguments.
 - **The instance limit is no security boundary.** It stops an app that keeps starting itself, not
   an attacker: any process of the user can hold every slot (out of scope above), and code that
   closes its descriptors, as daemonizing code does, gives its slot up.

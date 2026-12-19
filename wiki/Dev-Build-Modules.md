@@ -36,8 +36,8 @@ from the source's syntax tree; "(lazy)" marks an import inside a function.
 ## What `fsbpyr build` does, step by step
 
 [`cli.py`](../src/fsbpyr/cli.py) decides the kind of input and the Python. For the Python
-this fsbpyr runs on, [`build.build`](../src/fsbpyr/build.py#L588)
-calls [`build._build`](../src/fsbpyr/build.py#L649),
+this fsbpyr runs on, [`build.build`](../src/fsbpyr/build.py#L612)
+calls [`build._build`](../src/fsbpyr/build.py#L673),
 which writes a new executable beside the output; `build` then smoke-tests it, puts it in place
 and links its commands. A `--glibc 2.28` build changes steps 8, 10, 15 and 16
 ([below](#building-for-glibc-228)). In the diagrams, blue is build-time code, green files on
@@ -74,16 +74,16 @@ A step marked with some of the letters runs, or takes that branch, only for thos
 **Command line** ([`cli.py`](../src/fsbpyr/cli.py))
 
 1. The console script `fsbpyr.cli:main`, also reached by `python -m fsbpyr`, is
-   [`main`](../src/fsbpyr/cli.py#L757): it runs the click group with the command line as the
+   [`main`](../src/fsbpyr/cli.py#L767): it runs the click group with the command line as the
    context's object.
-   [`build_command`](../src/fsbpyr/cli.py#L164)
+   [`build_command`](../src/fsbpyr/cli.py#L172)
    takes both signing variables out of its environment (`signing.take_build_variables`), checks
    the Python and the options ([`cli`](#cli)), collects the tool's cache when due, and splits
    `--smoke-args` as a shell would.
 2. [`Project.load`](../src/fsbpyr/project.py#L73)
    reads PROJECT, with `--requirements` if given, decides its kind, and reads the Python a
    `Pipfile.lock` lock source asks for.
-   [`config.load_config`](../src/fsbpyr/config.py#L168)
+   [`config.load_config`](../src/fsbpyr/config.py#L182)
    merges `[tool.fsbpyr]` with the options, which win, into a `BuildConfig`; its `glibc` is the
    baseline of the steps below. When only the table names `requirements`, `build_command` loads
    the project again with that file, so the lock source is the one the build installs.
@@ -95,14 +95,14 @@ A step marked with some of the letters runs, or takes that branch, only for thos
 **Checks** (`build._build`)
 
 4. `_build` loads the project again, and
-   [`check_before_staging`](../src/fsbpyr/build.py#L345)
+   [`check_before_staging`](../src/fsbpyr/build.py#L369)
    refuses what `pyproject.toml` and the options already decide: a console script whose name is
    no command name when there are several, a `[project]` with no console script, no possible
    legacy script and no `__main__.py` or guarded module in its tree, an output path that is a
    directory, a version-control line in a requirements file uv reads with `--require-hashes`, and
    an undeclared extra. Scripts and extras are checked here only when `[project]` lists them
    statically, otherwise after staging.
-5. For B to E, [`load_package`](../src/fsbpyr/build.py#L365)
+5. For B to E, [`load_package`](../src/fsbpyr/build.py#L389)
    reads the files into a `loose.Package` ([`Package.load`](../src/fsbpyr/loose.py#L92) for B,
    C and D, warning about each file left out;
    [`Package.tool_binary`](../src/fsbpyr/loose.py#L143) for E). A package with no command fails
@@ -111,7 +111,7 @@ A step marked with some of the letters runs, or takes that branch, only for thos
 6. [`staging.find_uv`](../src/fsbpyr/staging.py#L81)
    requires uv on `PATH` before anything slow (D26), and `uv_version` gets its version for
    build_info.
-7. [`python_warnings`](../src/fsbpyr/build.py#L632)
+7. [`python_warnings`](../src/fsbpyr/build.py#L656)
    gives the version rule's warnings (a `.python-version` pin it ignores, say).
 8. [`runtime.registry.select_runtime`](../src/fsbpyr/runtime/registry.py#L319)
    returns the runtime: the one embedded in the running fsbpyr when its Python and glibc baseline
@@ -119,14 +119,14 @@ A step marked with some of the letters runs, or takes that branch, only for thos
    `requires-python` against the runtime's full version.
 9. [`Project.lock_source`](../src/fsbpyr/project.py#L212)
    chooses what the dependencies come from. For C and D with no lock source and no PEP 723
-   dependency, [`infer_dependencies`](../src/fsbpyr/build.py#L458)
+   dependency, [`infer_dependencies`](../src/fsbpyr/build.py#L482)
    follows the commands' imports ([`importcheck.check_command`](../src/fsbpyr/importcheck.py#L198));
    when the runtime lacks some and a venv is found
    ([`venvdeps.find_venv`](../src/fsbpyr/venvdeps.py#L59)),
    [`venvdeps.infer`](../src/fsbpyr/venvdeps.py#L182)
    pins the distributions that provide them; the lock source is then `inferred`, and a warning
    names the venv (`--strict` fails here).
-   [`lock_warnings`](../src/fsbpyr/build.py#L266)
+   [`lock_warnings`](../src/fsbpyr/build.py#L290)
    warns about an unlocked build, unpinned requirement lines, and a stale Poetry, PDM or Pipenv
    lock.
 
@@ -149,20 +149,21 @@ A step marked with some of the letters runs, or takes that branch, only for thos
     and checks the extras step 4 could not.
     [`legacy.attach`](../src/fsbpyr/legacy.py#L39)
     makes the wheel's `#!python` legacy scripts commands (A only). For E,
-    [`tool_binary`](../src/fsbpyr/build.py#L519)
+    [`tool_binary`](../src/fsbpyr/build.py#L543)
     has [`tools.tool_scripts`](../src/fsbpyr/tools.py#L319)
     choose the tools and their scripts, and `tools.with_commands` makes them the project's own.
 13. [`SiteIndex.walk`](../src/fsbpyr/closure.py#L126)
     follows `Requires-Dist` under the runtime's markers. For B, C and D,
-    [`check_script_imports`](../src/fsbpyr/build.py#L488)
+    [`check_script_imports`](../src/fsbpyr/build.py#L512)
     skips, with a warning naming `file:line`, a command that imports what neither the project,
     the staged site nor the runtime holds; `--strict` fails on that, as does a build with no
     command left.
     [`resolve_entry`](../src/fsbpyr/closure.py#L246)
     gives the app's name and entry point. `_output_path` gives the output (`-o`, or
     `dist/<app name>`), `_commands_to_link` checks a table's link paths (`links.check_links`,
-    [`links`](#links)) and refuses a command named `<output>.sig`, and the output's directory is
-    created.
+    [`links`](#links)) and refuses a command named `<output>.sig`, and, with
+    `python-interpreter`, one command or an output named like a command
+    (`check_python_interpreter`), and the output's directory is created.
 
 **Content**, with a `payload.spill.Spill` beside the output that holds compressed bytes
 
@@ -171,20 +172,20 @@ A step marked with some of the letters runs, or takes that branch, only for thos
     libraries ([`classify`](#classify)).
 15. The warnings are gathered: the walk's, the classifier's, `best_compression_unused` and
     `helper_interpreter_hints`.
-    [`glibc_report`](../src/fsbpyr/build.py#L147)
+    [`glibc_report`](../src/fsbpyr/build.py#L165)
     computes the oldest glibc the app runs on, and
     [`system.system_report`](../src/fsbpyr/system.py#L122)
     the system libraries the target must provide; both warn about needs above the baseline.
 16. An `assemble.App` collects the content and the app's build_info:
-    [`_provenance`](../src/fsbpyr/build.py#L189)
+    [`_provenance`](../src/fsbpyr/build.py#L213)
     gives `schema`, `lock`, `dists` and `settings` (through `manifest`), and `build` adds
     `project`, `fsbpyr_version`, `uv`, `glibc`, `glibc_baseline` (2.28 only), `system`,
-    `zstd_level`, `native_compression`, `interpreter_reexec`, `git` (`vcs.git_state`) and, for
-    fsbpyr itself only, `release_asset`.
+    `zstd_level`, `native_compression`, `interpreter_reexec`, `python_interpreter` (when chosen
+    only), `git` (`vcs.git_state`) and, for fsbpyr itself only, `release_asset`.
 17. [`_check_entry_module`](../src/fsbpyr/build.py#L97)
     refuses an entry module that is neither in the app nor in the runtime, and a package entry
     without a `__main__` module; for a table it checks every target. With `--strict`,
-    [`check_strict`](../src/fsbpyr/build.py#L317)
+    [`check_strict`](../src/fsbpyr/build.py#L341)
     raises `StrictError` for any warning that counts. Nothing has been written yet.
 
 **Writing**
@@ -195,10 +196,10 @@ A step marked with some of the letters runs, or takes that branch, only for thos
     streams the executable into a new `.<name>.XXXX.tmp` beside the output. When `_build`
     returns, the spill is closed and the staging directory removed.
 19. Unless `--no-smoke`,
-    [`smoke_test`](../src/fsbpyr/build.py#L543)
+    [`smoke_test`](../src/fsbpyr/build.py#L567)
     runs the new file with `FSBPYR_SELFTEST=1`, which checks every command's target; with
     `--smoke-args`,
-    [`smoke_run`](../src/fsbpyr/build.py#L566)
+    [`smoke_run`](../src/fsbpyr/build.py#L590)
     also runs it as the app with those arguments.
 20. [`payload.writer.commit`](../src/fsbpyr/payload/writer.py#L633)
     renames the new file over the output, once `build` has removed an `<output>.sig`, and syncs
@@ -386,6 +387,8 @@ the Python fsbpyr runs on, which is the app's.
 |---|---|
 | `glibc_report(stub, natives, *, baseline)` | The app's glibc: the stub's, raised by bundled native files, never below a non-default baseline (a launcher linked against glibc 2.28 may need only older symbols); a warning when a native file needs more than both. |
 | `baseline_record(glibc)` | build_info's `glibc_baseline` entry, for 2.28 only. |
+| `check_python_interpreter(commands, output)` | Raises `BuildError` for `python-interpreter` (D47) with one command, whose arguments are all its own, or with an output named like one of the commands, as it is or without `.py` (`commands.named`), which runs that command at every start under its own name. |
+| `python_interpreter_record(chosen)` | build_info's `python_interpreter` entry, for a build that chose it only. |
 | `signature_of(output)` | Where a detached signature of `output` goes: `<output>.sig`. |
 | `settings_record(config)` | build_info's `settings`. |
 | `best_compression_unused(*, best_compression, files)` | A warning when `--best-compression` has no native file to compress. |
@@ -496,14 +499,14 @@ Rules it enforces:
 [`src/fsbpyr/config.py`](../src/fsbpyr/config.py)
 
 `load_config` reads `[tool.fsbpyr]` (of `pyproject.toml`, of a `pyproject.toml` of settings, or of
-a script's PEP 723 block); the options win. `CONFIG_KEYS`, 14 keys (counted in the source), is
+a script's PEP 723 block); the options win. `CONFIG_KEYS`, 15 keys (counted in the source), is
 the one list the reader, the unknown-key error and the man page use; `--offline`, `--hints`,
 `--smoke`, `--signing-key` and `--verbose` have no key.
 
 | Class | What it represents |
 |---|---|
 | `ConfigError` | An invalid `[tool.fsbpyr]` table or option. |
-| `BuildConfig` | Every setting with its default (entry, output, requirements, extras, sources, offline, smoke, smoke arguments, allowed system libraries, fs-packages, hints, compression, interpreter re-execution, strict, Python, glibc); `zstd_level` is 3 with fast compression, else 9. |
+| `BuildConfig` | Every setting with its default (entry, output, requirements, extras, sources, offline, smoke, smoke arguments, allowed system libraries, fs-packages, hints, compression, interpreter re-execution, the Python interpreter for every caller (D47), strict, Python, glibc); `zstd_level` is 3 with fast compression, else 9. |
 | `ConfigKey` | One table key: the `BuildConfig` field it sets, how its value is read and checked, and its man page text. |
 
 | Function | What it does |
@@ -519,6 +522,9 @@ Rules it enforces:
   `runtime.pins.BASELINES`.
 - `fast-compression` and `best-compression` exclude each other; a compression flag on the
   command line drops the other one set in the table.
+- `python-interpreter` true needs `interpreter-reexec` true, from the table or an option
+  (`BuildConfig.__post_init__`): a program run as Python starts its own helpers through
+  `sys.executable -m` and `-c`.
 
 - Imports: `project`, `payload.spec`, `runtime.pins`.
 - Imported by: `build`, `cli` (lazy), `manpage`.

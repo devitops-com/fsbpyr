@@ -1,5 +1,6 @@
-// _fsbpyr_boot.run() of src/fsbpyr/boot/_fsbpyr_boot.py at fsbpyr v0.30.0, from the launcher's
-// Py_RunMain to the app's target, in the order of the code (wiki/Dev-Boot-Modules.md).
+// _fsbpyr_boot.run() of src/fsbpyr/boot/_fsbpyr_boot.py at fsbpyr v0.30.0, with D47's
+// python-interpreter, from the launcher's Py_RunMain to the app's target, in the order of the
+// code (wiki/Dev-Boot-Modules.md).
 digraph boot_startup {
   graph [fontname="Helvetica" fontsize=11 rankdir=LR bgcolor="white" pad=0.3 nodesep=0.35 ranksep=0.5];
   node [fontname="Helvetica" fontsize=10 shape=box style="rounded,filled" fillcolor="#fdf1e3" color="#c77d2a"];
@@ -37,6 +38,7 @@ digraph boot_startup {
   d_cmd [shape=diamond label="several\ncommands?"];
   choose [label="commands.choose:\nargv[0]'s name, else argv[1]"];
   usage [label="list the commands,\nexit 2"];
+  hostpy [label="interpreter.program:\nrun the file or the piped\nprogram as Python"];
   scriptdir [label="script target: its directory\nfirst on sys.path"];
   d_colon [shape=diamond label="target\nmodule:attr?"];
   runpy [label="runpy: run the module\nas __main__"];
@@ -47,7 +49,7 @@ digraph boot_startup {
   { rank=same; d_links; argv0; restart; table; service; }
   { rank=same; d_mp; d_re; d_gc; d_nat; d_self; d_cmd; }
   { rank=same; links; mp; reexec; gc; natives; selftest; choose; }
-  { rank=same; python; refused; usage; scriptdir; }
+  { rank=same; python; refused; usage; hostpy; scriptdir; }
 
   launcher -> hooks -> extras;
   extras -> trace [label="if set" style=dashed];
@@ -75,6 +77,7 @@ digraph boot_startup {
   d_cmd -> choose [label="yes"];
   d_cmd -> scriptdir [label="no"];
   choose -> usage [label="none named"];
+  choose -> hostpy [label="none named, python-interpreter:\na path with a /, or a pipe\nas standard input"];
   choose -> scriptdir;
   scriptdir -> d_colon;
   d_colon -> runpy [label="no"];
