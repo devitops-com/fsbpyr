@@ -117,7 +117,8 @@ jobs:
       # Python and caches are its own (below); only the uv executable is shared.
       - name: Install uv
         run: |
-          echo "FSBPYR_UV_VERSION=$(sh tools/release/install-uv.sh /usr/local/bin)" >> "$GITHUB_ENV"
+          version=$(sh tools/release/install-uv.sh /usr/local/bin)
+          echo "FSBPYR_UV_VERSION=$version" >> "$GITHUB_ENV"
 
       # The sanitizer runtimes, llvm-objdump and llvm-cov, gcc, strace, groff, the user `tester`
       # and the directories the cache-ownership tests walk through.
@@ -588,7 +589,9 @@ jobs:
 
       - name: Which Python
         id: python
-        run: echo "version=$(cut -d. -f1,2 .python-version)" >> "$GITHUB_OUTPUT"
+        run: |
+          version=$(cut -d. -f1,2 .python-version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Download the executable
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -708,7 +711,8 @@ jobs:
         env:
           MATRIX_PYTHON: ${{ matrix.python }}
         run: |
-          echo "FSBPYR_UV_VERSION=$(sh tools/release/install-uv.sh /usr/local/bin)" >> "$GITHUB_ENV"
+          version=$(sh tools/release/install-uv.sh /usr/local/bin)
+          echo "FSBPYR_UV_VERSION=$version" >> "$GITHUB_ENV"
           uv python install "$MATRIX_PYTHON"
 
       - name: Record the toolchain
@@ -826,7 +830,8 @@ jobs:
 
       - name: Install uv and Python
         run: |
-          echo "FSBPYR_UV_VERSION=$(sh tools/release/install-uv.sh /usr/local/bin)" >> "$GITHUB_ENV"
+          version=$(sh tools/release/install-uv.sh /usr/local/bin)
+          echo "FSBPYR_UV_VERSION=$version" >> "$GITHUB_ENV"
           uv python install "$(cat .python-version)"
 
       - name: Record the toolchain
@@ -892,7 +897,8 @@ jobs:
 
       - name: Install uv
         run: |
-          echo "FSBPYR_UV_VERSION=$(sh tools/release/install-uv.sh /usr/local/bin)" >> "$GITHUB_ENV"
+          version=$(sh tools/release/install-uv.sh /usr/local/bin)
+          echo "FSBPYR_UV_VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Set up the test environment
         run: bash tools/test-setup.sh

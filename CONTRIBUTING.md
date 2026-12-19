@@ -27,7 +27,8 @@ make install     # dist/fsbpyr, its man page and completions under ~/.local
 
 The runtime's launcher is linked with clang and lld 23 or newer: the pinned
 python-build-standalone release is LLVM 23 bitcode, and trixie ships clang 22. `make bootstrap`
-and the targets that build a runtime fetch, once and with `curl`, the LLVM release tarball for
+and the targets that build a runtime fetch, once and with `curl` (`tools/release/download.sh`:
+up to 5 tries, each given up after 10 seconds without data), the LLVM release tarball for
 the host's architecture that `tools/release/llvm23` pins (its version, then the SHA-256 of the
 x86-64 and of the aarch64 tarball), check its SHA-256, and unpack what linking needs, about
 600 MB, with `zstd` into `${XDG_CACHE_HOME:-~/.cache}/fsbpyr/toolchains`. With
@@ -180,6 +181,19 @@ The tiers, from fastest to most complete:
   in disk (most have 85 GB free, some 12 GB): the suite and corpus jobs first remove software of
   the runner image they never use and stop at once unless 20 GiB beyond a tenth of the disk are
   free (`tools/runner-disk.sh`), and each logs the most it took.
+- The downloads in CI (`.github/workflows/downloads.yml`): `tools/release/download.sh`, which
+  makes the shell's downloads from GitHub (up to 5 tries, each given up after 10 seconds without
+  data, owner 2026-12-19: those downloads are either fast or fail for some reason of the
+  server's), and `tools/release/install-uv.sh`, which installs the pinned uv with it and stops
+  with a message at the first step that fails, on an x86-64 and an aarch64 runner in the Debian
+  trixie container: the installer fetches the real uv from GitHub, the version it prints must be
+  the one `tools/release/uv.version` names and the one `uv --version` names, and that uv runs
+  `tests/integration/test_download.py`, which tests both scripts against a local HTTP server. It
+  runs on request and on a push, to any branch, that changes one of the two scripts,
+  `uv.version`, that test file or the workflow. `tools/bootstrap.sh`'s LLVM download and the
+  Containerfile's uv download use the same script and are covered by
+  `tests/integration/test_release.py` and `make test-container`, not by this workflow, whose
+  paths do not list them.
 - `make test`: everything but the corpus, on your machine, in 8 processes (`JOBS=` to change
   it; about 2.5 minutes on 24 cores). A test whose tool or environment is missing fails,
   naming it: root's own directories, a second user, a supplementary group, strace, groff,
@@ -359,8 +373,9 @@ host): `/proc` shows the emulator, so
 ## Before merging
 
 Merging into main requires no check, and neither a pull request nor its merge starts the full
-suite (owner, 2026-11-13): a pull request gets CodeQL only, and the full suite runs when a
-release is prepared or when asked for. So test locally first: `make check`, `make test`, and
+suite (owner, 2026-11-13): a pull request gets CodeQL only (and its branch `downloads.yml`
+when it changes what that tests, above), and the full suite runs when a release is prepared or
+when asked for. So test locally first: `make check`, `make test`, and
 `make test-container`, which runs the suite as the CI container runs it (as the user `tester`,
 on Debian trixie), where a change to the tests' setup, a workflow or the container shows its
 failures before the full suite does. A merge batch, several pull requests that go in together,

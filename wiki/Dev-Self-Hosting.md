@@ -62,7 +62,8 @@ minor version there to the newest build uv offers.
 
 1. **Prerequisites.** uv on `PATH`; the Python `.python-version` pins (3.14.11), which uv finds
    and, on the host, never downloads; curl, zstd, tar and sha256sum to fetch LLVM's clang and lld
-   23, pinned by SHA-256 in [`tools/release/llvm23`](../tools/release/llvm23), once into
+   23, pinned by SHA-256 in [`tools/release/llvm23`](../tools/release/llvm23), once (in up to 5
+   tries, [`download.sh`](../tools/release/download.sh)) into
    `${XDG_CACHE_HOME:-~/.cache}/fsbpyr/toolchains` (`FSBPYR_LLVM23=0`: a clang and lld 23 or
    newer on `PATH` instead). A missing tool stops the bootstrap with its name; nothing is
    installed on the host.

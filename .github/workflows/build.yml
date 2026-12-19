@@ -126,7 +126,8 @@ jobs:
         env:
           MATRIX_PYTHON: ${{ matrix.python }}
         run: |
-          echo "FSBPYR_UV_VERSION=$(sh tools/release/install-uv.sh /usr/local/bin)" >> "$GITHUB_ENV"
+          version=$(sh tools/release/install-uv.sh /usr/local/bin)
+          echo "FSBPYR_UV_VERSION=$version" >> "$GITHUB_ENV"
           if [ -z "$SUFFIX" ]; then uv python install "$(cat .python-version)"
           else uv python install "$MATRIX_PYTHON"; fi
 
@@ -289,7 +290,8 @@ jobs:
         env:
           MATRIX_PYTHON: ${{ matrix.python }}
         run: |
-          echo "FSBPYR_UV_VERSION=$(sh tools/release/install-uv.sh /usr/local/bin)" >> "$GITHUB_ENV"
+          version=$(sh tools/release/install-uv.sh /usr/local/bin)
+          echo "FSBPYR_UV_VERSION=$version" >> "$GITHUB_ENV"
           if [ "$MATRIX_PYTHON" = "$(cut -d. -f1,2 .python-version)" ]; then
             echo "SUFFIX=" >> "$GITHUB_ENV"
             echo "BOOTSTRAP_ARGS=" >> "$GITHUB_ENV"

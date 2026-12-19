@@ -111,6 +111,30 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   named like a built-in one (`grp`) was no longer refused. `runtime.json` now records the stub's
   `sys.builtin_module_names`, and the build uses them. A released fsbpyr executable was never
   affected: its interpreter is the stub.
+- **The shell's downloads from GitHub are tried up to 5 times, and a failed installation of uv
+  fails.** In this release's run of `full-suite.yml`, one suite job's download of uv's tarball
+  ended after 300 seconds without a connection (`curl: (28) Connection timed out after 300443
+  milliseconds`), and its step passed: `tools/release/install-uv.sh` ran inside a command
+  substitution in the argument of `echo`, so the step saw `echo`'s exit status. The job went on
+  without uv and stopped two steps later (`env: 'uv': No such file or directory`) without
+  running a test. GitHub's downloads are either fast or fail for some reason of the server's
+  (owner, 2026-12-19), so a new script, `tools/release/download.sh`, makes them: for uv in
+  `install-uv.sh` and in the Containerfile, and for LLVM's clang/lld 23 in `tools/bootstrap.sh`,
+  which tried 4 times (curl's `--retry 3`) with no limit on a stalled transfer. Each try gives up
+  after 10 seconds without a connection or without data, the next one starts at once, from the
+  file's first byte, and each failed try is reported with curl's exit status; after the fifth
+  the script fails and leaves no file. `install-uv.sh` checks the exit status of each of its
+  steps (reading `uv.version`, the download, the SHA-256 check, unpacking, its directory): the
+  first that fails stops it with a message that names it, exit status 1 and nothing on stdout.
+  A failed download, a digest that does not match and a tarball without `uv` or `uvx` leave its
+  directory as it was, where a tarball without `uv` used to leave `uvx` there. A new workflow,
+  `.github/workflows/downloads.yml`, runs both scripts on an x86-64 and an aarch64 runner: the
+  real uv from GitHub, its version checked, and their tests, on request and on a push that
+  changes them. The workflows' steps that install uv with `FSBPYR_UV_VERSION` (in `build.yml`,
+  `el8.yml` and `full-suite.yml`) now run the installer on a line of its own and fail when it
+  fails, and so does the step of `full-suite.yml`'s `vm-smoke` job that reads `.python-version`;
+  before, those steps passed whatever the exit status, writing what was printed, possibly
+  nothing, to `$GITHUB_ENV` or `$GITHUB_OUTPUT`.
 
 ## [0.33.0] - 2026-12-08
 

@@ -12,23 +12,26 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # uv of the container's architecture (TARGETARCH: amd64 or arm64; `podman build --arch arm64`),
-# at the version tools/release/uv.version names, from its release tarball and checked against
-# the SHA-256 that astral-sh/uv publishes for it. It installs the Python pinned in
+# at the version tools/release/uv.version names, from its release tarball, downloaded in up to 5
+# tries by tools/release/download.sh (from the checkout, the build's context), and checked
+# against the SHA-256 that astral-sh/uv publishes for it. It installs the Python pinned in
 # .python-version.
 ARG TARGETARCH
 ARG UV_VERSION=0.14.0
 ARG UV_SHA256_AMD64=5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9
 ARG UV_SHA256_ARM64=8c02faed8eca1fba99194a9ee56c4795ff78d894bb28559cc2898257d7a88fef
+COPY tools/release/download.sh /tmp/download.sh
 RUN case "$TARGETARCH" in \
         amd64) name=uv-x86_64-unknown-linux-gnu; sha256=$UV_SHA256_AMD64 ;; \
         arm64) name=uv-aarch64-unknown-linux-gnu; sha256=$UV_SHA256_ARM64 ;; \
         *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac \
-    && curl -fsSL -o /tmp/uv.tar.gz \
+    && sh /tmp/download.sh \
         "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/$name.tar.gz" \
+        /tmp/uv.tar.gz \
     && echo "$sha256  /tmp/uv.tar.gz" | sha256sum -c - \
     && tar -xzf /tmp/uv.tar.gz --strip-components=1 -C /usr/local/bin "$name/uv" "$name/uvx" \
-    && rm /tmp/uv.tar.gz
+    && rm /tmp/uv.tar.gz /tmp/download.sh
 
 # The environment outside the checkout: the host's .venv is left alone.
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \

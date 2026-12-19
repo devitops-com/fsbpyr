@@ -14,7 +14,7 @@ fsbpyr's test suite is in [`tests/`](../tests). The modules it tests have their 
 | [`tests/unit/builder`](../tests/unit/builder) | The build pipeline, from project discovery and other tools' locks to staging, classification, native closures, manifest, compiler pool and orchestrator. |
 | [`tests/unit/payload`](../tests/unit/payload) | Payload writer and reader. |
 | [`tests/unit/runtime`](../tests/unit/runtime) | The runtime build: PBS fetch, registry, sysroots, toolchain and link plan, stdlib selection, licence notices, a release's glibc 2.28 stub, the tool's cache collector. |
-| [`tests/integration`](../tests/integration) | Real tools or data but no built executable: the real stdlib, a C compiler, the PBS distribution, the installer under three shells, git repositories, release scripts and the EL8 workflow against a fake `gh`. |
+| [`tests/integration`](../tests/integration) | Real tools or data but no built executable: the real stdlib, a C compiler, the PBS distribution, the installer under three shells, the shell's downloads against a local HTTP server, git repositories, release scripts and the EL8 workflow against a fake `gh`. |
 | [`tests/e2e`](../tests/e2e) | Real executables built from a real runtime and run as subprocesses; C probes and the fuzzer; the corpus and the portability matrix. |
 | [`tests/probes`](../tests/probes) | Small C programs linked with launcher sources, each driving one part of the launcher for one end-to-end test; `sig_module.c`, `sig.c`'s functions as a Python module for the tests from source. |
 | [`tests/fuzz`](../tests/fuzz) | `payload_fuzz.c` and `sig_fuzz.c`, the libFuzzer harnesses for the launcher's payload parsing and its readers of `.pub` and `.key` files (`sig.c`). |
@@ -652,7 +652,7 @@ installed), and 3 when a pinned file can no longer be fetched (the pin needs ren
 ## Test files
 
 The counts are the test items pytest collects (`pytest --collect-only -q -p no:cacheprovider`,
-which runs no test): 4,863 in 153 files, on x86-64 under Python 3.14, with `FSBPYR_TEST_GLIBC`
+which runs no test): 4,894 in 154 files, on x86-64 under Python 3.14, with `FSBPYR_TEST_GLIBC`
 and `FSBPYR_CORPUS_APPS` unset; per-file counts come from the test ids. They include tests that
 fail on a host that lacks what they need. Some depend on the host and the Python
 ([Cases that do not apply](#cases-that-do-not-apply)):
@@ -671,9 +671,9 @@ on the two EL8 images, and `test_el8_apps_run_on_el8` is not generated.
 | `tests/unit/builder` | 19 | 792 |
 | `tests/unit/payload` | 11 | 441 |
 | `tests/unit/runtime` | 9 | 258 |
-| `tests/integration` | 17 | 858 |
+| `tests/integration` | 18 | 889 |
 | `tests/e2e` | 45 | 1,182 |
-| All | 153 | 4,863 |
+| All | 154 | 4,894 |
 
 ### tests/unit (top level): 29 files, 945 tests
 
@@ -802,13 +802,14 @@ Writer and reader on specs from `make_spec`; edge cases from `tests/support/edge
 | [`test_sysroot.py`](../tests/unit/runtime/test_sysroot.py) | 18 | The glibc sysroots: `ar` members, symlinks kept inside, escaping entries refused, verified HTTPS downloads, RPMs extracted as debs are, `lib` and `lib64` linked into `usr` for EL8 only. |
 | [`test_toolchain_and_link.py`](../tests/unit/runtime/test_toolchain_and_link.py) | 35 | `ar` listing, clang discovery and the stub's link: static PIE, hardening flags, the sanitized variant, aarch64's outlined atomics and Cortex-A53 erratum 843419 fix, mapped paths, the frame limit, `-DFSBPYR_RUNTIME_ID`, a failed link's output. |
 
-### tests/integration: 17 files, 858 tests
+### tests/integration: 18 files, 889 tests
 
 | File | Tests | What it tests, and how |
 |---|---|---|
 | [`test_bytecode_determinism.py`](../tests/integration/test_bytecode_determinism.py) | 2 | Canonical bytecode over the real stdlib and across build processes ([Determinism checks](#determinism-checks)). |
 | [`test_check_release_el8.py`](../tests/integration/test_check_release_el8.py) | 16 | The two EL8 steps of `tools/release/check-release.sh` against a fake `gh` and `git`: no companion skips both; a draft, prerelease or latest companion, a misplaced tag, a missing asset and a failed attestation fail; a complete companion passes, and each release's stub is found where 0.26.0, 0.27.0 and later releases put it. |
 | [`test_check_release_install.py`](../tests/integration/test_check_release_install.py) | 7 | The `FSBPYR_VERIFY=1` install step of `check-release.sh`, with a stand-in `install.sh` and a fake `gh`: logged in and not, a release from before signing left out, and each wrong outcome a failure, a missing login that reads as tampering among them. |
+| [`test_download.py`](../tests/integration/test_download.py) | 29 | [`tools/release/download.sh`](../tools/release/download.sh) and [`install-uv.sh`](../tools/release/install-uv.sh) under dash with the real `curl`, against an HTTP server on 127.0.0.1 that fails with 503, cuts a download off or stops sending: each failed try reported and the next one from byte 0, no file left after 5, a try without data given up after 10 seconds (the one slow test, 16 s); curl's arguments, read by a fake `curl`: the limits, no retry or resume of its own; the installer's tarball per architecture, its directory as it was after a failed download, a digest that does not match or a tarball without `uv` or `uvx`, its scratch directory removed after a failure, only the version on stdout. Also [`downloads.yml`](../.github/workflows/downloads.yml), which runs this file on GitHub's runners, read as text, and its "Install uv" step against a fake installer and uv; and every workflow's step that runs the installer, under bash and dash with an installer that fails: the step fails, and nothing after the installer runs. |
 | [`test_el8_workflow.py`](../tests/integration/test_el8_workflow.py) | 36 | [`.github/workflows/el8.yml`](../.github/workflows/el8.yml) and `full-suite.yml`'s EL8 jobs, read as text: triggers and refs, nothing linked for a commit whose full suite failed, each stub linked once and nothing tested by el8.yml, EL8 jobs that fail the run, runners per architecture, pinned actions, write permissions in `draft` only, the companion a draft on its existing tag and not the latest; the draft job's steps also run against a fake `gh`. |
 | [`test_install.py`](../tests/integration/test_install.py) | 149 | `install.sh` from fake release assets over HTTPS on 127.0.0.1, with `HOME`, install directories and a `PATH` of chosen tools under `tmp_path`, so a test can leave out or fake `xz`, `curl`, `gh`, `uname` or `ldd`. Each installer test runs under dash, bash and busybox sh (141 of the 149); the rest test the generator and that dash and busybox parse the template. |
 | [`test_launcher_format.py`](../tests/integration/test_launcher_format.py) | 18 | `launcher/format.h` and `fsbpyr.payload.format` describe the same bytes: a C probe built with `cc` prints sizes, constants and offsets to compare. |
@@ -817,7 +818,7 @@ Writer and reader on specs from `make_spec`; edge cases from `tests/support/edge
 | [`test_pbs_distribution.py`](../tests/integration/test_pbs_distribution.py) | 8 | What the runtime build relies on in the pinned PBS distribution: startup modules, the compile worker, the link plan, licence texts. It comes from `FSBPYR_TEST_DOWNLOADS` or is fetched (`downloads.pbs_distribution`). |
 | [`test_pbs_stdlib_versions.py`](../tests/integration/test_pbs_stdlib_versions.py) | 12 | The stdlib selection and startup modules for each pinned CPython version. |
 | [`test_release.py`](../tests/integration/test_release.py) | 165 | The release scripts against throwaway git repositories, a bare origin and a fake `gh`, the companion release and its tag included, the gate's refusal of a run with a job that did not succeed, and which runs it takes (one started on main, or a push's from before 2026-11-13); also the workflow files, `tools/bootstrap.sh` and the Makefile's `VERSION`, `KEY` and `PYTHON`. Nothing reaches GitHub. |
-| [`test_release_drafts.py`](../tests/integration/test_release_drafts.py) | 36 | No workflow can reach a release key, publish a release or read a variable, and `release.yml` and `el8.yml` stop at a draft; the draft job's file check runs for real against files and sums that the built code in `prepare` could choose. |
+| [`test_release_drafts.py`](../tests/integration/test_release_drafts.py) | 38 | No workflow can reach a release key, publish a release or read a variable, and `release.yml` and `el8.yml` stop at a draft; the draft job's file check runs for real against files and sums that the built code in `prepare` could choose. |
 | [`test_release_sign.py`](../tests/integration/test_release_sign.py) | 187 | `make release-sign` and `make release-audit` with the real scripts and keys and a bare `hub`, against [`FakeGitHub`](../tests/support/fakegithub.py), which can do all an account can but attest: moved commits and tags, foreign attestations, runners and builds, files swapped during signing, a second draft, a key in the checkout; files other than the bytes the commit makes (an `.xz`, `install.sh`, the full suite's builds), which burn the version; which full-suite run those builds come from (one on main started by hand, or a push's from before 2026-11-13); each audit finding; no failed lookup ever a pass. |
 | [`test_release_signing.py`](../tests/integration/test_release_signing.py) | 113 | [`tools/release/release-signing.sh`](../tools/release/release-signing.sh), `previous-release.sh` and `check-signature.sh`, with fake programs on `PATH` and passphrases typed on a pty: bad key files and `.pub`s, nothing replaced, burned tags, companions, the previous-release lookup, each pin rule of the sign job. |
 | [`test_runner_disk.py`](../tests/integration/test_runner_disk.py) | 20 | [`tools/runner-disk.sh`](../tools/runner-disk.sh), which makes room on a runner's disk for [`full-suite.yml`](../.github/workflows/full-suite.yml)'s suite and corpus jobs, with a fake `df`: only the listed paths removed, the free-space check at its boundary, bad arguments refused first; the two jobs, read as text, making room early and reporting free space. |

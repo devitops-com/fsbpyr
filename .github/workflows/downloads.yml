@@ -1,0 +1,72 @@
+name: Downloads
+
+# The shell's downloads from GitHub, tested on GitHub's runners before the other workflows rely
+# on them: tools/release/download.sh (up to 5 tries, each given up after 10 seconds without
+# data) and tools/release/install-uv.sh, which installs the pinned uv with it. On each
+# architecture the installer fetches the real uv from GitHub, the version it prints is checked
+# against tools/release/uv.version and uv's own, and that uv runs
+# tests/integration/test_download.py, which runs both scripts against a local HTTP server that
+# fails, stalls and cuts a download off. It runs on request, and on a push to any branch that
+# changes one of those files or this workflow.
+
+on:
+  push:
+    branches: ["**"]  # not a tag: GitHub runs a tag's push whatever its paths
+    paths:
+      - tools/release/download.sh
+      - tools/release/install-uv.sh
+      - tools/release/uv.version
+      - tests/integration/test_download.py
+      - .github/workflows/downloads.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  downloads:
+    name: downloads (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ["x86_64-linux-gnu", "aarch64-linux-gnu"]
+        include:
+          - {target: "x86_64-linux-gnu", runner: "ubuntu-24.04"}
+          - {target: "aarch64-linux-gnu", runner: "ubuntu-24.04-arm"}
+    # Debian trixie by digest, as the other workflows' jobs: its dash, tar and coreutils are the
+    # ones the scripts run with there.
+    container:
+      image: docker.io/library/debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+    timeout-minutes: 15
+    steps:
+      # As root, which the tests need no other user for. git before the checkout; curl is what
+      # download.sh runs.
+      - name: Install the prerequisites
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+            ca-certificates curl git
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Each command on a line of its own, so that the step fails with the first that does.
+      - name: Install uv
+        run: |
+          version=$(sh tools/release/install-uv.sh /usr/local/bin)
+          pinned=$(cut -d' ' -f1 tools/release/uv.version)
+          [ "$version" = "$pinned" ] \
+            || { echo "::error::install-uv.sh printed '$version', not $pinned"; exit 1; }
+          reported=$(uv --version)
+          case "$reported" in
+            "uv $version" | "uv $version "*) echo "$reported" ;;
+            *) echo "::error::uv --version says '$reported', not uv $version"; exit 1 ;;
+          esac
+
+      - name: The Python of .python-version
+        run: uv python install "$(cat .python-version)"
+
+      - name: The download tests
+        run: uv run --locked pytest tests/integration/test_download.py -q
