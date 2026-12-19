@@ -33,17 +33,17 @@ work on it:
 | From | What | Code |
 |---|---|---|
 | **the checkout**, the project being built | fsbpyr's code and dependencies as `uv.lock` pins them, built and installed by uv into a temporary site; HEAD's commit and tag, recorded as `git`, giving the `--version` (`X.Y.Z-<commit>` on a tag `vX.Y.Z`, else `untagged-<commit>`) | [`staging.py`](../src/fsbpyr/staging.py), [`vcs.version_string`](../src/fsbpyr/vcs.py#L101-L107) |
-| **the runtime the builder uses** | the stub (the launcher, CPython linked in) with its zero padding; the standard library with its startup modules; the runtime id, `stub_sha256` and component versions in the build information | [`registry.select_runtime`](../src/fsbpyr/runtime/registry.py#L312-L332) |
+| **the runtime the builder uses** | the stub (the launcher, CPython linked in) with its zero padding; the standard library with its startup modules; the runtime id, `stub_sha256` and component versions in the build information | [`registry.select_runtime`](../src/fsbpyr/runtime/registry.py#L319-L339) |
 | **the builder's own code** | the boot packages `_fsbpyr_boot` and `_fsbpyr_rt`, from the running fsbpyr's `fsbpyr.boot`, not the project's; how the build stages, analyses, compiles and writes; its version, recorded as `fsbpyr_version` (`built with` in `inspect`) | [`assemble.boot_modules`](../src/fsbpyr/assemble.py#L38-L54), [`vcs.own_version`](../src/fsbpyr/vcs.py#L110-L118) |
 | **the build host's tools** | uv, which builds fsbpyr's wheel (stamping its version in) and installs every distribution, recorded as `uv`; the builder's CPython, which compiles the bytecode, and its zstd library, which compresses, recorded as `zstd`: the runtime's in an executable, the venv's from source | [`compat.py`](../src/fsbpyr/compat.py), [`compiler.py`](../src/fsbpyr/compiler.py) |
 
 An fsbpyr executable builds with its embedded runtime when its Python and glibc baseline are the
-build's ([`Runtime.from_executable`](../src/fsbpyr/runtime/registry.py#L257-L294)): it verifies
+build's ([`Runtime.from_executable`](../src/fsbpyr/runtime/registry.py#L264-L301)): it verifies
 its whole-file digest, then hands on its stub prefix byte for byte and its standard library,
 leaving out the boot packages, which every build makes anew. From source, fsbpyr takes it from
 the cache (`find_runtime`), which never builds one. Nothing compares the embedded runtime's id
 with the one the checkout's launcher sources and pins would give
-([`runtime_id`](../src/fsbpyr/runtime/registry.py#L127-L139)), so a runtime passes unchanged from
+([`runtime_id`](../src/fsbpyr/runtime/registry.py#L129-L141)), so a runtime passes unchanged from
 stage to stage ([below](#what-the-release-path-checks)). Both kinds of runtime:
 [Runtime modules](Dev-Runtime-Modules.md#embedded-and-cached-runtimes).
 
@@ -60,7 +60,7 @@ Debian trixie podman container that installs the pinned Python at start, with th
 `/opt/venv` and the caches on the volume `fsbpyr-cache`; each run first upgrades that Python's
 minor version there to the newest build uv offers.
 
-1. **Prerequisites.** uv on `PATH`; the Python `.python-version` pins (3.14.10), which uv finds
+1. **Prerequisites.** uv on `PATH`; the Python `.python-version` pins (3.14.11), which uv finds
    and, on the host, never downloads; curl, zstd, tar and sha256sum to fetch LLVM's clang and lld
    23, pinned by SHA-256 in [`tools/release/llvm23`](../tools/release/llvm23), once into
    `${XDG_CACHE_HOME:-~/.cache}/fsbpyr/toolchains` (`FSBPYR_LLVM23=0`: a clang and lld 23 or

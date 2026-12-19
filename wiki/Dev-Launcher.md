@@ -9,8 +9,8 @@ reads are in [Executable format](Dev-Executable-Format.md), the Python code it s
 
 The stub of every executable ([Layout](Dev-Executable-Format.md#layout)) is an ELF program
 linked from the launcher's C sources, the static `libpython` of a python-build-standalone (PBS)
-distribution and the static libraries of CPython's built-in modules (OpenSSL, liblzma, libzstd
-and others).
+distribution, the objects of the built-in extension modules that it lacks and the static
+libraries of CPython's built-in modules (OpenSSL, liblzma, libzstd and others).
 
 `fsbpyr runtime build` (`build_runtime` in [`runtime/registry.py`][registry]) builds the stub
 once per runtime: one Python on one target for one glibc baseline, 2.34 by default or 2.28 for
@@ -25,7 +25,7 @@ executable can build a runtime from its own payload.
 
 ![The launcher's startup: thirteen steps from opening /proc/self/exe to Py_RunMain, each with its failure exit](images/launcher-startup.svg)
 
-`main()` in [`main.c`][main.c#L131] runs these steps in order; steps 1 to 4 are
+`main()` in [`main.c`][main.c#L137] runs these steps in order; steps 1 to 4 are
 `fsb_payload_open` in [`payload.c`][payload.c].
 
 1. **Locate itself.** It reads the link `/proc/self/exe` for its path, opens `/proc/self/exe`
@@ -58,7 +58,9 @@ executable can build a runtime from its own payload.
    decompressed into memory, so `marshal` never sees bytes that failed a checksum. The table,
    at most 4096 modules, becomes `PyImport_FrozenModules`.
 10. **Register `_fsbpyr`** ([`module.c`][module.c]) as a built-in module
-    (`PyImport_AppendInittab`).
+    (`PyImport_AppendInittab`), and the built-in modules that libpython.a's inittab lacks, from
+    the table `fsb_extensions` that each link generates (`PyImport_ExtendInittab`,
+    [link inputs](#how-it-is-compiled-and-linked)).
 11. **Configure CPython** from its isolated pre-configuration and configuration
     (`PyPreConfig_InitIsolatedConfig`, `PyConfig_InitIsolatedConfig`), with the fields below.
 12. **Initialise CPython** with `Py_InitializeFromConfig`.
@@ -112,7 +114,7 @@ The `<reason>` texts, in the order the steps can produce them:
 | 5 | `refusing a privileged start (set-uid, set-gid or file capabilities): the cache location comes from the caller's environment` |
 | 6 | `payload bytecode was compiled for a different Python version`; `payload targets a different Python version` |
 | 9 | `too many startup modules`; `out of memory`; `invalid startup module`; `corrupt startup module` |
-| 10 | `cannot register _fsbpyr` |
+| 10 | `cannot register _fsbpyr`; `cannot register the built-in modules` |
 | 11 | `executable path is not absolute` |
 
 A file that is not an fsbpyr executable, or one cut short, fails at step 2 with
@@ -137,7 +139,8 @@ A file that is not an fsbpyr executable, or one cut short, fails at step 2 with
   (`EL8_SYSROOTS`). Only `--sysroot` and its `-ffile-prefix-map` differ between the two.
 - **Sources.** `LAUNCHER_SOURCES` are the eleven `.c` files; `LAUNCHER_FILES` adds the ten headers
   and the two vendored zstd headers. They are compiled in a temporary directory on relative
-  paths, so its random name reaches neither `__FILE__` nor LTO's local symbol names.
+  paths, so its random name reaches neither `__FILE__` nor LTO's local symbol names, with
+  `inittab.c`, which `inittab_source` writes there for each link (below).
 - **Compile flags** (`COMPILE_FLAGS`):
   `-std=c11 -O2 -flto=full -fPIE -pie -D_GNU_SOURCE -fstack-protector-strong`
   `-D_FORTIFY_SOURCE=2 -Wall -Wextra -Wvla -Wframe-larger-than=8192`, plus `--target=<triple>`,
@@ -146,13 +149,22 @@ A file that is not an fsbpyr executable, or one cut short, fails at step 2 with
   `-DFSBPYR_BYTECODE_MAGIC=0x<magic>u` (`importlib.util.MAGIC_NUMBER` as a little-endian u32;
   `main.c` refuses to compile without it), `-DFSBPYR_RUNTIME_ID="<runtime id>"` (below), and
   `-I` for the PBS includes and the sources.
-- **Link inputs** (`link_inputs` in `runtime/pbs.py`): the objects of built-in extension modules
-  the archive lacks; inside `-Wl,--start-group`/`--end-group`, PBS's static `libpython`, the
+- **Link inputs** (`link_inputs` in `runtime/pbs.py`,
+  [Runtime modules](Dev-Runtime-Modules.md#pbs)): the built-in extension modules are those of
+  PBS's inittab and every one PBS built as a shared object, but those of `pbs.NOT_LINKED` (the
+  test modules made to be loaded as shared objects, `_tkinter`, `_dbm`, `_crypt`); since 20261208
+  PBS builds the standard library's extension modules as shared objects, and its `libpython.a`
+  and inittab hold the core, `_ssl`, `_hashlib` and on 3.14 and 3.15 a few more. The link takes
+  every object of the modules outside that inittab, the objects of its own modules that the
+  archive lacks and every HACL\* object the archive lacks, each once; inside
+  `-Wl,--start-group`/`--end-group`, PBS's static `libpython`, the
   static libraries those modules link (`path_static` in `PYTHON.json`) and `build/lib/libzstd.a`
   whenever it exists, since the launcher decodes zstd itself (3.12 and 3.13 have no `_zstd`
   module to name it), its `ZSTD_versionString()` read from `zstd_common.o` (`zstd_version`) into
   the runtime's components; PBS's system libraries as `-l` options; on aarch64, clang's
-  compiler-rt builtins for the outlined atomics PBS's objects call (`outlined_atomics`).
+  compiler-rt builtins for the outlined atomics PBS's objects call (`outlined_atomics`). The
+  modules outside PBS's inittab and their init functions go into `inittab.c`
+  (`stub.inittab_source`): the table `fsb_extensions`, which `main.c` registers at step 10.
 - **Link flags** (`LINK_FLAGS`): `-Wl,--export-dynamic-symbol=Py*` and `=_Py*` (only the Python
   C API is exported, so libraries of wheels cannot bind to the static zlib, OpenSSL or libffi in
   the stub), `-Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now`, `-s`, `-static-libgcc`, and
@@ -216,7 +228,8 @@ error to `Py_ExitStatusException`. Under AddressSanitizer, `__asan_default_optio
 `__ubsan_default_options()` give `detect_leaks=0:allocator_may_return_null=1:exitcode=99` and
 `print_stacktrace=1:exitcode=99`: CPython frees little at exit, and a failed allocation returns
 `NULL`, reported as out of memory. It defines `fsb_self`, the running executable's
-`struct fsb_payload`, and `identity` ([the recorded id](#how-it-is-compiled-and-linked)).
+`struct fsb_payload`, and `identity` ([the recorded id](#how-it-is-compiled-and-linked)), and
+declares `fsb_extensions`, the table of step 10 that the generated `inittab.c` defines.
 
 ### payload.c and payload.h
 
@@ -690,7 +703,7 @@ record accessors, lookups, path checks and blob decoding any bytes, and `sig_fuz
 [dir]: ../src/fsbpyr/launcher
 [vendor]: ../src/fsbpyr/launcher/vendor/zstd
 [main.c]: ../src/fsbpyr/launcher/main.c
-[main.c#L131]: ../src/fsbpyr/launcher/main.c#L131
+[main.c#L137]: ../src/fsbpyr/launcher/main.c#L137
 [payload.c]: ../src/fsbpyr/launcher/payload.c
 [payload.c#L108]: ../src/fsbpyr/launcher/payload.c#L108
 [payload.h]: ../src/fsbpyr/launcher/payload.h

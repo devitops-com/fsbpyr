@@ -113,7 +113,7 @@ A step marked with some of the letters runs, or takes that branch, only for thos
    build_info.
 7. [`python_warnings`](../src/fsbpyr/build.py#L632)
    gives the version rule's warnings (a `.python-version` pin it ignores, say).
-8. [`runtime.registry.select_runtime`](../src/fsbpyr/runtime/registry.py#L312)
+8. [`runtime.registry.select_runtime`](../src/fsbpyr/runtime/registry.py#L319)
    returns the runtime: the one embedded in the running fsbpyr when its Python and glibc baseline
    match, else the one `fsbpyr runtime build` cached. `Project.check_python` then tests
    `requires-python` against the runtime's full version.
@@ -189,7 +189,7 @@ A step marked with some of the letters runs, or takes that branch, only for thos
 
 **Writing**
 
-18. [`assemble.build_temporary`](../src/fsbpyr/assemble.py#L124)
+18. [`assemble.build_temporary`](../src/fsbpyr/assemble.py#L130)
     adds the boot modules and the runtime's build_info keys, and
     [`payload.writer.write_temporary`](../src/fsbpyr/payload/writer.py#L605)
     streams the executable into a new `.<name>.XXXX.tmp` beside the output. When `_build`
@@ -1482,7 +1482,7 @@ the runtime's build_info keys to the app's (`runtime`, `runtime_tag`, `extension
 | `generation_id(runtime_tag, files)` | The native cache generation: SHA-256 of the runtime tag and the path, content digest and mode of every extractable file (D10). |
 | `resources_id(files)` | The same over every payload file, 32 hex digits: where resources extracted on demand live (D27). |
 | `stub_digest(stub)` | SHA-256 of the stub with its zero padding to the payload alignment. It identifies the stub, not a release: releases that link it from the same inputs with the same toolchain share it. |
-| `runtime_module_names(runtime)` | The modules found before the payload's: the runtime's, the boot modules, CPython's built-in and frozen modules, `_fsbpyr`. |
+| `runtime_module_names(runtime)` | The modules found before the payload's: the runtime's, the boot modules, the stub's built-in modules as `runtime.json` records them (`Runtime.builtin_modules`; for an executable's own runtime, whose stub is the running interpreter, that interpreter's), CPython's frozen modules, `_fsbpyr`. Not the built-in modules of a Python that runs fsbpyr from source: python-build-standalone's builds since 20261208, uv's CPython among them, have about 40, the stub about 100. |
 | `build_executable(runtime, app, out)` | `build_temporary` and `commit` in one call (the end-to-end tests use it). |
 | `build_temporary(runtime, app, out)` | The executable, written beside `out`; returns the temporary path. |
 
