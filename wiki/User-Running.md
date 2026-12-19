@@ -20,6 +20,9 @@ target machine, and how it differs from running the same project in a virtual en
    import, UTF-8 mode is on).
 3. **The command is chosen.** An executable of several commands runs the one its name says,
    else the one its first argument names ([Building](User-Building.md#several-commands-in-one-executable)).
+   Built with [`python-interpreter`](User-Settings.md#python-interpreter), it runs a start that
+   names no command as Python when the first argument is a path holding a `/`, or when there is
+   no argument and standard input is a pipe or a socket.
 4. **Modules are imported straight from the file.** Pure-Python modules run from memory; they
    are not extracted.
 5. **Native code is extracted on first use** into the app's cache and loaded from there by the
@@ -218,14 +221,19 @@ An executable exits 70 without running the app when:
   that command, as `python sibling.py` would.
 
 An executable of several commands started with no command, or an unknown one, lists its
-commands on stderr and exits 2.
+commands on stderr and exits 2. One built with
+[`python-interpreter`](User-Settings.md#python-interpreter) runs such a start as Python instead
+when it names a Python file with a `/`, or has no argument and a pipe or a socket as standard
+input.
 
 ## How it differs from a virtual environment
 
 The main differences:
 
 - `sys.executable` is the app, not a Python interpreter. `multiprocessing` works with every start
-  method; other helper interpreters need [`interpreter-reexec`](User-Settings.md#interpreter-reexec).
+  method; other helper interpreters need [`interpreter-reexec`](User-Settings.md#interpreter-reexec),
+  and a tool that runs a Python file of the host through it needs
+  [`python-interpreter`](User-Settings.md#python-interpreter).
 - A package module's `__file__` is below the executable, which is a file, not a directory.
   Packages that read files next to their `__file__` need [`fs-packages`](User-Settings.md#fs-packages).
   A script's `__file__` is beside the executable instead, where the files it reads must be

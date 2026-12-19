@@ -100,7 +100,7 @@ first uses them, and restores a changed or unreadable one
 | 24 | 32 | `generation_id`: the native cache generation |
 | 56 | 8 | `app_name`, a Str |
 | 64 | 8 | `entrypoint`, a Str: `module:attr` or `module`, or [several commands](#several-commands) |
-| 72 | 8 | `build_info`, a Str: JSON for `inspect` ([Build information](#build-information)); the runtime reads its `resources` (D27) and `interpreter_reexec` (D44) keys |
+| 72 | 8 | `build_info`, a Str: JSON for `inspect` ([Build information](#build-information)); the runtime reads its `resources` (D27), `interpreter_reexec` (D44) and `python_interpreter` (D47) keys |
 | 80 | 8 × 16 | section table: `(u64 offset, u64 count)` for each section, in section-number order |
 
 **Str** is `(u32 offset, u32 length)` into the string table (STRTAB). Every string is UTF-8
@@ -449,6 +449,7 @@ project directory. The keys come from [`src/fsbpyr/assemble.py`][assemble.py] (t
 | `zstd_level` | the zstd level of the app's content and of every block |
 | `native_compression` | `xz -6` or `zstd`: how native files are stored |
 | `interpreter_reexec` | what a child of this executable that asks for Python (`-m MODULE`, `-c CODE`, a `.py` file of the payload) gets: `true` runs it as the interpreter would (D23), `false` runs the app, `null` (not set) refuses it with exit 70 (D44) |
+| `python_interpreter` | only with `python-interpreter` (`python_interpreter_record` in `build.py`, D47): `true`; a start that names no command then runs a Python file named with a `/`, or a program on a pipe or a socket as standard input, as Python ([Boot modules](Dev-Boot-Modules.md#python-files-of-the-host)). Looked for only at such a start; an app without the key never does |
 
 `dists[].source` is one of:
 

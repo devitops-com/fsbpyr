@@ -38,7 +38,7 @@ The whole guide as one PDF: [fsbpyr-User-Guide.pdf](fsbpyr-User-Guide.pdf)
 4. [Building an app](User-Building.md): what fsbpyr builds, several commands, locks, every option
 5. [Scripts and tools](User-Scripts.md): projects without a build system, directories of scripts,
    single scripts, tools from a requirements file, deploying them
-6. [Settings in `pyproject.toml`](User-Settings.md): `fs-packages`, `allow-system-libs`, `interpreter-reexec`
+6. [Settings in `pyproject.toml`](User-Settings.md): `fs-packages`, `allow-system-libs`, `interpreter-reexec`, `python-interpreter`
 7. [Inspecting an executable](User-Inspecting.md)
 8. [Running a built app](User-Running.md): the cache, environment variables, services, checking a target
 9. [Other commands](User-Other-Commands.md): `cache`, `runtime`, `self`, `completion`, `man`

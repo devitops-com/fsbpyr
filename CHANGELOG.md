@@ -10,6 +10,30 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
 
 ## [Unreleased]
 
+### Added
+- **`python-interpreter`: an executable of several commands can be the Python interpreter that
+  `sys.executable` promises, for every caller** (D47, proposed with this change). Built with
+  `python-interpreter = true` or `--python-interpreter`, a start that names no command, which
+  printed the usage and exited 2, runs `EXE PATH [ARGUMENT...]`, PATH holding a `/`, as
+  `python PATH ARGUMENT...` runs it, and `EXE` alone with a pipe or a socket as standard input
+  runs the program it reads, as `python` does. Every other such start still ends with the usage
+  and status 2, and the usage gains a line that names the two forms. A start under a command's
+  name still runs that command, and `-m`, `-c` and the app's scripts stay what D23 makes them.
+  Ansible needs this on the implicit `localhost`: it runs each module through `sys.executable`,
+  as `/bin/sh -c '<exe> <tmp>/AnsiballZ_x.py'`, with pipelining with the module on standard
+  input, and with become behind `sudo -u USER /bin/sh -c ...`, so the parent is a shell, under
+  become one of another user, and no check of the caller can hold; none is made. Such an
+  executable is therefore a Python interpreter for whoever may start it: a sudo rule for it is a
+  rule for `python`, unless the rule names one of its command links with arguments the caller
+  cannot choose ([Security](wiki/User-Security.md#an-app-built-with-python-interpreter) in the
+  wiki). The build refuses the setting for an executable of one command, for an output named
+  like one of its commands (with or without `.py`) and without `interpreter-reexec = true`, and
+  records `"python_interpreter": true` in the build information only when it is chosen. The
+  launcher is not changed, so no runtime id changes. A 9-command ansible-core 2.22.1 executable
+  built from v0.33.0 with this change passed 21 checks on the implicit `localhost`, ping with and
+  without pipelining, async and a playbook among them; become through sudo ran only on an
+  earlier prototype with the same rule. (#175)
+
 ## [0.34.0] - 2026-12-19
 
 ### Security
