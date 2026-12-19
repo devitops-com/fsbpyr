@@ -77,7 +77,7 @@ requires-python = ">=3.14"
 hello = "hello.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.13.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"
 ```
 
@@ -150,8 +150,8 @@ lock source names a version in `_meta.requires` (`"python_version": "3.12"`): it
 `.python-version` and before the `requires-python` rule, and one the project cannot build with
 (unsupported, or outside `requires-python`) is a warning, and the rule decides.
 
-The patch release is the one that fsbpyr variant embeds: 3.12.16, 3.13.18, 3.14.10 or 3.15.2 in
-0.30.0. When the chosen version is not the running fsbpyr's, the build is handed over. The same
+The patch release is the one that fsbpyr variant embeds: 3.12.16, 3.13.18, 3.14.11 or 3.15.3 in
+0.34.0. When the chosen version is not the running fsbpyr's, the build is handed over. The same
 `pandas-csv` project built without `--python`: `requires-python = ">=3.12"` picks 3.12, so the
 3.14 fsbpyr fetches its release's 3.12 variant once and runs it:
 

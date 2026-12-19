@@ -28,11 +28,13 @@ from .hold import hold
 from .toolchain import describe, find_toolchain
 
 BOOT_PACKAGES = ("_fsbpyr_boot", "_fsbpyr_rt")  # regenerated for every build, never runtime content
-LAYOUT_VERSION = 10  # bump when the stdlib selection, its canonical bytecode, the layout or the
+LAYOUT_VERSION = 11  # bump when the stdlib selection, its canonical bytecode, the layout or the
 # launcher's link changes (7: a reproducible link; 8: runtime.json records its inputs and
 # components, which build_info carries, REP-3; the stdlib fragment carries the licence notices
 # of what the runtime links, REP-4; 9: zlib-ng's notice is left out, PBS ships it from 20261020;
-# 10: zstd's notice is in every runtime, 3.12's and 3.13's too)
+# 10: zstd's notice is in every runtime, 3.12's and 3.13's too; 11: runtime.json records the
+# stub's built-in modules, and the extension modules PBS builds as shared objects since 20261208
+# are linked from their objects and registered by the launcher)
 _STUB = "stub"
 _STDLIB = "stdlib.fsbp"
 _META = "runtime.json"
@@ -163,6 +165,9 @@ class Runtime:
     inputs: dict[str, object] = field(default_factory=dict)  # build_info's runtime_inputs
     components: dict[str, str] = field(default_factory=dict)  # build_info's runtime_components
     baseline: str = pins.DEFAULT_BASELINE  # the glibc its stub is linked for (2.34 or 2.28)
+    # the stub's sys.builtin_module_names; none for an executable's own runtime, whose stub is
+    # the running interpreter (assemble takes that one's)
+    builtin_modules: tuple[str, ...] = ()
 
     def save(self, directory: Path) -> None:
         """Write atomically: a complete runtime directory appears, or nothing does.
@@ -222,6 +227,7 @@ class Runtime:
             "inputs": dict(self.inputs),  # recorded in every app (build_info)
             "components": dict(self.components),
             "baseline": self.baseline,
+            "builtin_modules": list(self.builtin_modules),
         }
 
     @classmethod
@@ -251,6 +257,7 @@ class Runtime:
             inputs=dict(meta.get("inputs", {})),
             components=dict(meta.get("components", {})),
             baseline=meta.get("baseline", pins.DEFAULT_BASELINE),  # runtimes before --glibc
+            builtin_modules=tuple(meta["builtin_modules"]),
         )
 
     @classmethod
@@ -405,6 +412,7 @@ def build_runtime(  # noqa: PLR0913  # what to build, where, how to say so, whic
         inputs=runtime_inputs(pin, baseline),
         components=components,
         baseline=baseline,
+        builtin_modules=dist.stub_builtins(),
     )
     runtime.save(directory)
     hold(directory)

@@ -449,7 +449,10 @@ Status (v0.25.0): the stub links against the pinned Debian 12 sysroot (glibc 2.3
 tarball, `tools/release/llvm23`, fetched by `tools/bootstrap.sh --llvm23`), with `-Wvla`,
 `-Wframe-larger-than=8192` and an ASan/UBSan variant (8a); the link is reproducible
 (`-ffile-prefix-map`, 0.18.2; `LAYOUT_VERSION` is 9); downloads retry network failures (0.18.1);
-the stdlib compiles on up to 8 workers (0.15.0).
+the stdlib compiles on up to 8 workers (0.15.0). Since 2026-12-19 (unreleased, PBS 20261215, the
+log of pin moves in Phase 9) fsbpyr chooses the built-in modules itself and the launcher
+registers those libpython.a's inittab lacks from the generated inittab of step 3; `LAYOUT_VERSION`
+is 11.
 
 1. Download the pinned PBS full archive (URL and SHA-256 pinned in `fsbpyr/runtime/pins.py`),
    verify it, and extract it into `~/.cache/fsbpyr/downloads/`.
@@ -458,7 +461,10 @@ the stdlib compiles on up to 8 workers (0.15.0).
    (`runtime/toolchain.py`; `make bootstrap` puts the LLVM 23 tarball's clang first on `PATH`).
 3. Compile `launcher/*.c` with `-flto -O2`. Link:
    - libpython
-   - selected built-in extension objects and a generated inittab
+   - selected built-in extension objects and a generated inittab (since 2026-12-19: the
+     modules of PBS's inittab and every one PBS builds as a shared object, but `pbs.NOT_LINKED`;
+     the objects libpython.a lacks, every HACL\* object among them; `inittab.c`, written for
+     each link, which `main.c` registers with `PyImport_ExtendInittab`)
    - the static libraries listed in `PYTHON.json`, excluding `_tkinter`, tcl/tk and X11
    - `-Wl,--export-dynamic-symbol=Py*` and `=_Py*` (Phase 5; was `--export-dynamic`)
    - `-lpthread -ldl -lutil -lm -lrt`
@@ -558,7 +564,7 @@ Status (v0.25.0): since 0.18.1 `make bootstrap` (`tools/bootstrap.sh`) runs thes
 Debian trixie on the host (with the user's uv and Python, and the clang/lld 23.1.3 tarball it
 fetches, `tools/release/llvm23`, since 0.23.0; since 2026-10-19 it installs no tools and names a
 missing one), elsewhere in a Debian trixie podman container (`Containerfile`). Stage 0 is
-`uv run --locked` on the Python of `.python-version` (3.14.10, the default; `make bootstrap
+`uv run --locked` on the Python of `.python-version` (3.14.11, the default; `make bootstrap
 PYTHON=3.X` or `bootstrap.sh --python 3.X` does a variant's three stages, 3.12 to 3.15, in
 `dist/stage1..3-3.X`); the stages land in `dist/stage1..3/`, each must pass `inspect --verify`,
 stages 2 and 3 must be identical, and stage 3 becomes `dist/fsbpyr`. CI runs it for every Python
@@ -1865,6 +1871,27 @@ compare jobs or the short asset names, later entries below and D42 apply.
     release toolchain moves to uv 0.13.13, whose CPython 3.12 to 3.15 are builds of this PBS
     release (issue #162); the trixie image stays `debian:trixie@sha256:3cda3ca4…`, which the
     registry still serves.
+  - 2026-12-19 (unreleased): the pins move to PBS 20261215 (CPython 3.12.16, 3.13.18, 3.14.11,
+    3.15.3) on both targets (upstream-watch's issue #168); `.python-version` is 3.14.11. Its
+    eight archives are still `llvm-bitcode:23.1.3` (PYTHON.json, read for both targets). It
+    brings SQLite 3.55.0, xz 5.8.5 and libffi 3.8.3 (the one version string in `libffi.a`,
+    confirmed by PBS's `downloads.json`); OpenSSL 3.5.10, expat 2.11.0, zlib 1.4, zstd 1.6.0 and
+    libmpdec 4.0.0 stay (each x86-64 interpreter; on aarch64 the version strings of the static
+    libraries), so libzstd, `backports.zstd` and the vendored `zstd.h` stay as they are (D15,
+    D18). Since 20261208 PBS builds the standard library's extension modules as shared objects:
+    libpython.a and its inittab hold the core, `_ssl`, `_hashlib` and on 3.14 and 3.15 a few
+    more, and the pins alone do not link. fsbpyr now chooses the built-in modules itself (those
+    of PBS's inittab and every one PBS builds as a shared object, but the fixed list
+    `pbs.NOT_LINKED` of those the stub never linked), links their objects and every HACL\*
+    object libpython.a lacks, and the launcher registers the added modules with
+    `PyImport_ExtendInittab` from a table generated for each link (`inittab.c`). The stub has
+    the same built-in modules as before, 97, 97, 101 and 102 names in `sys.builtin_module_names`
+    for 3.12 to 3.15. `runtime.json` records them (`builtin_modules`), and the build takes them,
+    not those of the Python fsbpyr runs on. `LAYOUT_VERSION` is 11, so every runtime is built
+    again. The release toolchain moves to uv 0.14.0, whose CPython 3.12 to 3.15 are builds of
+    this PBS release (issue #169), and `uv_build>=0.12.17,<0.15.0` is required, since uv 0.14.0
+    builds a project that requires an older `uv_build` with one it fetches, not its bundled one;
+    the trixie image stays `debian:trixie@sha256:3cda3ca4…`, which the registry still serves.
 
   **Steps** (a target is done when, on its own runner, the full suite passes with that
   target's skip list, the three-stage bootstrap is byte-identical and an independent rebuild

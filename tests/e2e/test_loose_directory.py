@@ -24,7 +24,7 @@ pytestmark = pytest.mark.slow
 SHEBANG = "#!/usr/bin/env python3\n"
 LIBRARY = (
     '[project]\nname = "{name}"\nversion = "1.0"\nrequires-python = ">=3.12"\n'
-    '[build-system]\nrequires = ["uv_build>=0.12.17,<0.13.0"]\nbuild-backend = "uv_build"\n'
+    '[build-system]\nrequires = ["uv_build>=0.12.17,<0.15.0"]\nbuild-backend = "uv_build"\n'
 )
 
 

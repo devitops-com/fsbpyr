@@ -9,5 +9,5 @@ dependencies = ["pyjwt[crypto]>=2.9", "cryptography>=44", "bcrypt>=4.2", "argon2
 corpus-auth = "corpus_auth.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.13.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"

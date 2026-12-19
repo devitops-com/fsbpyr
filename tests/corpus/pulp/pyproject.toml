@@ -9,7 +9,7 @@ dependencies = ["pulp>=3,<4", "highspy>=1.8"]  # pulp 4 no longer bundles the CB
 corpus-pulp = "corpus_pulp.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.13.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"
 
 [tool.fsbpyr]

@@ -27,7 +27,7 @@ fsbpyr's test suite is in [`tests/`](../tests). The modules it tests have their 
 (`from ..support import corpus`). [`tests/conftest.py`](../tests/conftest.py) keeps pytest out of
 the corpus apps' own tests (`collect_ignore_glob = ["corpus/*"]`).
 
-![The test layers and the make targets that run them: make test-ci runs tests/unit, tests/integration and fifteen end-to-end files; make test and make test-container run unit, integration, e2e, probes and fuzzer, make test also the portability tests; make test-corpus the corpus; make test-portability the portability tests; make test-el8-stub twenty end-to-end files and test_test_modes.py in the EL8 test mode, then test_el8.py; make test-el8-portability the portability tests in that mode; make test-vm tools/vm-smoke.py, aarch64 apps in a QEMU VM with 64 KiB pages. Unit tests run in-process, the boot code against the _fsbpyr stand-in; e2e tests run executables with the release, ASan/UBSan and glibc 2.28 launchers; the corpus compares real apps with their venv.](images/testing-layers.svg)
+![The test layers and the make targets that run them: make test-ci runs tests/unit, tests/integration and fifteen end-to-end files; make test and make test-container run unit, integration, e2e, probes and fuzzer, make test also the portability tests; make test-corpus the corpus; make test-portability the portability tests; make test-el8-stub twenty end-to-end files and test_test_modes.py in the EL8 test mode, then test_el8.py; make test-el8-portability the portability tests in that mode; full-suite.yml's vm-smoke jobs, on GitHub only, tools/vm-smoke.py, aarch64 apps in a QEMU VM with 64 KiB pages. Unit tests run in-process, the boot code against the _fsbpyr stand-in; e2e tests run executables with the release, ASan/UBSan and glibc 2.28 launchers; the corpus compares real apps with their venv.](images/testing-layers.svg)
 
 ## How the layers work
 
@@ -191,12 +191,12 @@ probe's header comment.
 `TESTTMP` (where each run's temporary directory goes, default `~/tmp`, since `/tmp` is often a
 `nosuid` tmpfs where a set-gid start cannot be tested), `TEST_TASKS` and `TEST_MEMORY` (cgroup
 limits, [Containment](#containment-of-app-runs)), `PYTHON` (another Python's `.venv-3.X`, for
-every test target but `test-vm`, `test-pythons`, which runs every Python, and `test-corpus`,
+every test target but `test-pythons`, which runs every Python, and `test-corpus`,
 which runs on the default Python only), `SESSIONS` and `PYTHONS` (`make test-pythons`: how many
 sessions run at a time, default 2, each with an equal share of 80% of the machine's memory as
-its `TEST_MEMORY`, and the Pythons, default 3.12 to 3.15),
-`FSBPYR_LLVM23=0` (leave `PATH` alone instead of putting the pinned LLVM 23 first) and `VM_ARGS`
-(`tools/vm-smoke.py`'s arguments). `PYTEST_ADDOPTS` passes pytest options through, such as
+its `TEST_MEMORY`, and the Pythons, default 3.12 to 3.15)
+and `FSBPYR_LLVM23=0` (leave `PATH` alone instead of putting the pinned LLVM 23 first).
+`PYTEST_ADDOPTS` passes pytest options through, such as
 `-k <app>`.
 
 `make test-fetch` ([`tools/test-fetch.sh`](../tools/test-fetch.sh), network) fills uv's cache with
@@ -492,8 +492,8 @@ hold such runs:
   64 (`Runaway`), when the command times out (`subprocess.TimeoutExpired`), or when any outlive
   it by more than 2 seconds (`Leftover`). In case polling falls behind, `prlimit --nproc` caps
   the command at the machine's task count plus 1,024.
-- `make test`, `make test-ci`, `make test-corpus`, `make test-el8-stub`,
-  `make test-el8-portability` and `make test-vm` run in a systemd user scope where a user manager
+- `make test`, `make test-ci`, `make test-corpus`, `make test-el8-stub` and
+  `make test-el8-portability` run in a systemd user scope where a user manager
   exists: at most `TEST_TASKS` tasks (default 8,192) and `TEST_MEMORY` bytes (default 70% of the
   machine's memory; in each session of `make test-pythons` its share of 80%), no swap,
   `OOMPolicy=continue` (only the process that runs out of memory is killed), and what is left is
@@ -589,11 +589,10 @@ the probes and the fuzz harness, when `FSBPYR_LLVM_COV_DIR` is set.
 | `make test-el8-stub` | In the [EL8 test mode](#the-el8-test-mode), the twenty end-to-end files that run the stub and `tests/unit/test_test_modes.py` (`--dist loadfile`, `-m "not podman"`); then `tests/e2e/test_el8.py` outside the mode. |
 | `make test-el8-portability` | `test_portability.py` in the EL8 test mode, on the 12 distributions and `rockylinux:8`, `almalinux:8`; needs podman. |
 | `make test-el8` | Its prerequisites `test-el8-stub` and `test-el8-portability`. |
-| `make test-vm` | `tools/vm-smoke.py $(VM_ARGS)` ([The page-size smoke test](#the-page-size-smoke-test)); needs `qemu-system-aarch64`. No pytest run. |
 | `make mutate` | `tools/mutate-c.py FILE TESTS`: one mutant at a time of the launcher source `FILE` (a comparison, `&&` and `||`, a returned constant, `+ 1` and `- 1`; never in comments, strings or preprocessor lines), in a copy of the checkout, against `TESTS`; lists the survivors, and the runs the timeout killed apart (`MUTATE_ARGS="--timeout S"` when each mutant rebuilds a runtime). A campaign by hand, never in CI. |
 
 Every test target but `test-container` runs in a fresh temporary directory under `TESTTMP`,
-removed at the end, and all but `test-vm` with LLVM 23 first on `PATH`; those that
+removed at the end, and all with LLVM 23 first on `PATH`; those that
 [Containment](#containment-of-app-runs) lists also in its cgroup. CI's full suite runs the tests
 in 4 processes (`pytest -n 4 --dist loadfile`, with the kept downloads);
 [CONTRIBUTING.md](../CONTRIBUTING.md#running-the-tests) describes it, the tiers and their
@@ -608,7 +607,9 @@ shared.
 
 ## The page-size smoke test
 
-`make test-vm` runs [`tools/vm-smoke.py`](../tools/vm-smoke.py), which is not a pytest test.
+The `vm-smoke` and `el8-vm-smoke` jobs of [`full-suite.yml`](../.github/workflows/full-suite.yml)
+run [`tools/vm-smoke.py`](../tools/vm-smoke.py), which is not a pytest test, on GitHub's aarch64
+runners: aarch64 is tested on GitHub only (owner, 2026-12-19).
 fsbpyr builds for its host, and an aarch64 host with 4 KiB pages never runs the
 page-size-dependent code (mapping and aligning the payload and the natives) with larger pages. So
 the script runs aarch64 apps in a QEMU system VM: `qemu-system-aarch64 -M virt -cpu max` under
@@ -619,7 +620,7 @@ pinned in [`tools/vm-pins.toml`](../tools/vm-pins.toml):
 |---|---|---|
 | `64k` | Rocky Linux 8.10's aarch64 kernel (`kernel-core`), from an RPM | 64 KiB |
 
-Kernels with 16 KiB pages are not tested, having too few users (the pins file and the Makefile
+Kernels with 16 KiB pages are not tested, having too few users (the pins file and `full-suite.yml`
 say so). Without `--kernel`, every pinned kernel boots. The script takes the kernel image and its
 config out of the RPM and refuses a kernel whose config does not set the pin's option
 (`CONFIG_ARM64_64K_PAGES`) to `y`. The kernel command line is
@@ -637,8 +638,9 @@ Each `--run COMMAND` runs as root in `/tmp` with `FSBPYR_CACHE_DIR=/tmp/cache` a
 must contain `TEXT`. Without `--run` only the boot and the page size are checked. A boot gets 300
 seconds and fails on another page size than the pin's, a command that fails or lacks its text,
 fewer finished commands than given, or an `/init` that did not reach its end. The apps are
-aarch64 executables built on an aarch64 host, for example
-`make test-vm VM_ARGS="--app dist/hello --run 'hello => hello'"` (the Makefile's example).
+aarch64 executables built on an aarch64 host: in the `vm-smoke` job the aarch64 suite job's
+`dist/fsbpyr` and the `hello` and `native` fixtures built with it, for example
+`--app "$RUNNER_TEMP/apps/hello" --run "hello 'x y' => hello ['x y']"`.
 
 Every file is pinned by URL and SHA-256, checked on every use and kept in `FSBPYR_TEST_DOWNLOADS`
 (else in `fsbpyr-vm-smoke` below `XDG_CACHE_HOME` or `~/.cache`; about 150 MB). The script exits

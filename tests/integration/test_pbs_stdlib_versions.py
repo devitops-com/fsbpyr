@@ -1,7 +1,7 @@
 """What differs in the stdlib selection and startup modules between the pinned CPython versions
 (the session fetches them). The rules in runtime/stdlib.py are the same for all; these tests pin
-what they select from each version's PBS distribution (checked 2026-10-20 against PBS
-20261009)."""
+what they select from each version's PBS distribution (checked 2026-12-19 against PBS
+20261215)."""
 
 from collections.abc import Iterator
 

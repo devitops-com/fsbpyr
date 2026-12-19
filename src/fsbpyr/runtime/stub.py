@@ -43,6 +43,7 @@ LAUNCHER_FILES = (
 )
 _ERROR_TAIL = 4000
 _LINKED = "stub"  # the link's output, inside its temporary directory
+_INITTAB = "inittab.c"  # written for each link (inittab_source), beside the launcher sources
 # Fixed compiler/linker flags; hashed into the runtime id so a flag change yields a new runtime.
 # -Wvla and the frame limit keep the stack bounded by construction (D38;
 # tests/e2e/test_launcher_build.py compiles without LTO, where every frame is sized, and fails).
@@ -202,6 +203,20 @@ def stub_command(  # noqa: PLR0913  # the build's inputs, and which variant
     ]
 
 
+def inittab_source(inputs: LinkInputs) -> str:
+    """inittab.c: ``fsb_extensions``, which main.c hands to PyImport_ExtendInittab before Python
+    starts, the modules the launcher registers (pbs.link_inputs, whose names are C identifiers),
+    in their order. CPython copies the entries up to the one whose name is NULL; the names are
+    string literals, there for as long as the process. Where libpython.a's own inittab has
+    every built-in module (python-build-standalone before 20261208), that entry is the table."""
+    lines = ["#include <Python.h>", ""]
+    lines += [f"extern PyObject *{init}(void);" for _, init in inputs.registered]
+    lines += ["", "struct _inittab fsb_extensions[] = {"]
+    lines += [f'    {{"{name}", {init}}},' for name, init in inputs.registered]
+    lines += ["    {NULL, NULL},", "};", ""]
+    return "\n".join(lines)
+
+
 def _copy_launcher(target: Path) -> list[Path]:
     """Materialize the packaged sources (they may live inside an fsbpyr executable)."""
     root = importlib.resources.files("fsbpyr.launcher")
@@ -230,7 +245,8 @@ def build_stub(
     with tempfile.TemporaryDirectory(prefix="fsbpyr-launcher-") as tmp:
         work = Path(tmp)
         _copy_launcher(work)
-        sources = [Path(name) for name in LAUNCHER_SOURCES]
+        (work / _INITTAB).write_text(inittab_source(inputs))
+        sources = [Path(name) for name in (*LAUNCHER_SOURCES, _INITTAB)]
         command = stub_command(dist, inputs, toolchain, sources, Path(_LINKED), sanitize=sanitize,
                                atomics=outlined_atomics(toolchain, dist.triple),
                                identity=identity)  # fmt: skip

@@ -19,7 +19,6 @@ FSBPYR_NOTICE = "LICENSE.fsbpyr.txt"
 _SUPPLIED = {"LICENSE.zstd.txt": ("fsbpyr.launcher", "vendor/zstd/LICENSE"),
              "LICENSE.hacl.txt": ("fsbpyr.runtime", "licenses/LICENSE.hacl.txt")}  # fmt: skip
 NOT_LINKED = frozenset({"LICENSE.zlib-ng.txt"})
-_HACL_OBJECTS = "/_hacl/"
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,15 +49,15 @@ def _supplied(name: str) -> bytes:
 
 def _listed(dist: PbsDist) -> tuple[set[str], bool]:
     """The licence file names PBS lists for what the built-in modules link, and whether HACL*
-    objects are among them (they carry no licence entry)."""
+    objects are linked (they carry no licence entry): those of the distribution are, by
+    link_inputs where libpython.a lacks them, whether a module's entry names them or not (3.14's
+    and 3.15's do not since 20261208)."""
     build = dist.info["build_info"]
     names = {Path(str(dist.info["license_path"])).name}
-    hacl = False
     for module in dist.builtin_modules():
         variant = build["extensions"][module][0]
         names.update(Path(path).name for path in variant.get("license_paths", ()))
-        hacl = hacl or any(_HACL_OBJECTS in obj for obj in variant["objs"])
-    return names, hacl
+    return names, bool(dist.hacl_objects())
 
 
 def collect(dist: PbsDist) -> Notices:

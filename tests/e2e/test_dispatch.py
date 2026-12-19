@@ -124,7 +124,7 @@ def _project(tmp_path: Path) -> Path:
     (project / "pyproject.toml").write_text(
         f'[project]\nname = "app"\nversion = "1.0"\nrequires-python = "=={OTHER}.*"\n'
         'dependencies = []\n[project.scripts]\napp = "app:main"\n'
-        '[build-system]\nrequires = ["uv_build>=0.12.17,<0.13.0"]\nbuild-backend = "uv_build"\n'
+        '[build-system]\nrequires = ["uv_build>=0.12.17,<0.15.0"]\nbuild-backend = "uv_build"\n'
     )
     (project / "src" / "app" / "__init__.py").write_text(
         "import sys\n\ndef main():\n    print('{}.{}'.format(*sys.version_info[:2]))\n"

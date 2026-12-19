@@ -9,7 +9,7 @@ dependencies = ["h5py>=3.11", "netCDF4>=1.7", "cftime>=1.6", "numpy>=2", "py-cpu
 corpus-hdf5 = "corpus_hdf5.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.13.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"
 
 [tool.fsbpyr]

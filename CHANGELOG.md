@@ -10,6 +10,108 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-19
+
+### Security
+- **The runtime is python-build-standalone 20261215's (was 20261201's): CPython 3.14.11 and 3.15.3
+  (were 3.14.10 and 3.15.2), with 3.12.16 and 3.13.18 as before**, still the newest releases of
+  their series (python.org's downloads page), on x86-64 and aarch64. It brings SQLite 3.55.0 (was
+  3.54.1), xz 5.8.5 (was 5.8.4) and libffi 3.8.3 (was 3.8.2); OpenSSL 3.5.10, expat 2.11.0, zlib
+  1.4, zstd 1.6.0 and libmpdec 4.0.0 are unchanged. Read from an app built on each x86-64 runtime
+  of this release (OpenSSL, SQLite, expat, zlib and libmpdec from their modules, zstd from
+  `compression.zstd` on 3.14 and 3.15) and, for xz and libffi, which no module reports, and the
+  zstd of 3.12 and 3.13, as the version strings in each stub (`strings`: one 5.8.5, one 3.8.3 and
+  one 1.6.0; 20261201's stubs have 5.8.4, 3.8.2 and 1.6.0). aarch64 was not built or run here: its
+  four archives' SHA-256 equal upstream's, their PYTHON.json names the same CPython versions and
+  modules as x86-64's and LLVM 23.1.3 bitcode, and GitHub's arm runners build and test them. The
+  fixes that come with it, as upstream names them: in CPython, the 15 Security entries of
+  3.14.11's changelog, 14 of them also 3.15.3's: CVE-2026-16052 (`http.cookies` raises
+  `CookieError` on a value that contains the reserved separator `;`), CVE-2026-115791 (no
+  `sys.path[0]` in the `gzip`, `tarfile` and `zipfile` command-line interfaces, so that files
+  they extract cannot shadow standard-library modules), CVE-2026-124249
+  (`http.cookiejar.CookieJar` no longer deletes a stored cookie when a response from an unrelated
+  host sets an expired one that points at it), CVE-2026-116566 (`socket.getaddrinfo()` rejects
+  null bytes in host and port, which truncated them), CVE-2026-115559
+  (`imaplib.IMAP4.starttls()` rejects plaintext buffered after the STARTTLS response),
+  CVE-2026-113351, CVE-2026-115506, CVE-2026-117610 and CVE-2026-118370 (CPython's bundled
+  libexpat 2.10.0) and CVE-2026-124317, CVE-2026-128241 and CVE-2026-134703 (its bundled libexpat
+  2.11.0; the stub's `pyexpat` links python-build-standalone's `libexpat.a` and reports
+  expat_2.11.0, as 0.33.0's did), and, in 3.14.11's list only, CVE-2026-119170 (hashlib's
+  fetching with the `-fips` property for `usedforsecurity=True`), which upstream says affects only
+  3.14.10, the 3.14 of 0.33.0. CVE-2026-124851 (zstd 1.6.0) concerns the Android, iOS and Windows
+  builds and CVE-2026-107784 (`tarfile`'s filters and member names with a drive) Windows, upstream
+  says. The five entries without a CVE id: unbounded memory growth in `asyncio` TLS connections,
+  `ProxyBasicAuthHandler` and `ProxyDigestAuthHandler` sending credentials in response to a 407
+  from a direct origin, a buffer overflow when initializing a `bytearray` from an iterator, and,
+  on Windows, `os.path.realpath()`, which let `tarfile` extract outside the destination, and
+  `zoneinfo` keys with a drive letter. The changelogs give no severity. In xz 5.8.5 three
+  advisories, named by GHSA id only: GHSA-vhhh-g38j-pr8q (data corruption in the LZMA2 encoder,
+  medium), GHSA-6237-3fq8-r2hg (data corruption or deadlock in the x86 BCJ filter with buffers
+  over 4 GiB, low) and GHSA-jvh7-x64f-69mg (reinitialization bugs in `lzma_stream_encoder_mt()`,
+  medium; its NEWS, the severities GitHub's). In libffi 3.8.3 77 security fixes, named by GHSA id
+  only (its release notes; GitHub rates 35 of them low and 42 medium). SQLite's release log of
+  3.55.0 and its CVE page name no CVE for 3.55.0. zstd is unchanged, so every fsbpyr still
+  compresses with libzstd 1.6.0 (D15). An executable gets the new runtime when it is rebuilt with
+  this fsbpyr; a source checkout's Python is 3.14.11 (`.python-version`). (#168)
+
+### Changed
+- **The runtime links the standard library's extension modules itself.** python-build-standalone
+  builds them as shared objects since 20261208: the `libpython3.X.a` of 20261215 and its inittab
+  hold 29, 31, 36 and 36 modules for 3.12 to 3.15 (were 92, 92, 96 and 97), the core, `_ssl`,
+  `_hashlib` and on 3.14 and 3.15 a few more, and the PYTHON.json of 3.14 and 3.15 no longer
+  names the HACL* objects of the hash modules. With the pins alone the launcher no longer linked
+  (3.12 and 3.14 tried: undefined symbols of liblzma and libm). fsbpyr now chooses the built-in
+  modules itself: those of PBS's inittab and every extension PBS built as a shared object, but for
+  the ones it never linked (`pbs.NOT_LINKED`: the test modules made to be loaded as shared
+  objects, `_tkinter`, `_dbm` and `_crypt`), 92, 92, 96 and 97 as before. It links their objects,
+  every HACL* object the archive lacks and the same 14 static libraries as before, and the
+  launcher registers the 63, 61, 60 and 61 modules the archive's inittab lacks with
+  `PyImport_ExtendInittab`, from a table `runtime/stub.py` writes for each link (`inittab.c`). An
+  app imports exactly what it did: a test app that imports 175 module names, built on each x86-64
+  runtime, has the same 97, 97, 101 and 102 names in `sys.builtin_module_names` as on 20261201's
+  runtimes, imports the same 141, 141, 150 and 151 of them, none from a shared object, and maps no
+  library but libc, libm and the dynamic loader. The stubs grow a little: 3.12 21,021,328 bytes
+  (was 20,951,856), 3.13 20,230,232 (20,213,352), 3.14 21,074,328 (20,923,832), 3.15 22,183,736
+  (22,072,584), 3.14 for glibc 2.28 21,075,584 (20,925,040). The runtime layout is 11, and every
+  runtime id changes, so cached runtimes are built again, and this release's EL8 stubs are new
+  ones. (#168)
+- **The release is built with uv 0.14.0 (was 0.13.13).** `tools/release/uv.version` and the
+  Containerfile name uv 0.14.0 with the SHA-256 of its release tarball for x86-64 and aarch64, as
+  uv publishes them and GitHub records them. The CPython 3.12 to 3.15 it installs are 3.12.16,
+  3.13.18, 3.14.11 and 3.15.3, builds of python-build-standalone 20261215, the runtime's release.
+  fsbpyr's build backend is `uv_build>=0.12.17,<0.15.0` (was `<0.14.0`), and so is every
+  project of the tests and of the examples (was `<0.13.0`, in two tests `<0.14.0`): uv 0.14.0
+  builds a project that requires `uv_build<0.14` not with its bundled backend but with an older
+  uv_build it fetches (astral-sh/uv#24006), and the pinned uv has to be inside fsbpyr's range
+  (`tests/integration/test_release.py`). The debian:trixie image pin is still the one the
+  registry serves (read 2026-12-18). (#169)
+- **aarch64 is tested on GitHub's arm runners only (owner decision 2026-12-19).** `make
+  release-check` no longer runs the other architecture's executables of a release under QEMU in
+  podman (on an x86-64 machine, the aarch64 ones), and `make test-vm` is gone, with its
+  `VM_ARGS`. `full-suite.yml` builds and tests aarch64 on `ubuntu-24.04-arm` as before, the
+  64K-page smoke test included: its `vm-smoke` and `el8-vm-smoke` jobs run `tools/vm-smoke.py`
+  there. `make release-check` still checks a release's aarch64 files as files: their names, that
+  they match their lines in `SHA256SUMS` (the executables as their `.xz` unpack) and GitHub's
+  digests, their provenance and SBOM attestations, `SHA256SUMS`'s signature and `fsbpyr verify`
+  of each executable for a signed release, and the aarch64 EL8 stubs of the companion release.
+- **The corpus app `django` has Django 6.1.4 (was 6.1.2), its newest release**, which closes the
+  11 open Dependabot alerts, all on `tests/corpus/django/uv.lock` (1 critical, 1 high, 8 medium,
+  1 low): 6.1.3 is the first fixed version of 4 of them and 6.1.4 of the other 7, among them
+  GHSA-c7wh-8726-4mmj (CVE-2026-132092, SQL injection, critical). fsbpyr itself does not depend
+  on Django. (#170)
+
+### Fixed
+- **fsbpyr run from source builds scripts that import `math`, `select` or `zlib` on a Python with
+  few built-in modules.** It took the modules the executable has built in from the Python it runs
+  on, but uv's CPython builds since python-build-standalone 20261208 have about 40 (uv's 3.14.11:
+  40), the stubs about 100 (3.14's: 101). On such a Python, such as the 3.14.11 that
+  `.python-version` now names, a script importing them was skipped (`command tool skipped: not
+  in the executable: tool.py:1: import math; ...`), a build with no other command stopped with
+  `no command can run in the executable, each imports what it does not hold`, and an app module
+  named like a built-in one (`grp`) was no longer refused. `runtime.json` now records the stub's
+  `sys.builtin_module_names`, and the build uses them. A released fsbpyr executable was never
+  affected: its interpreter is the stub.
+
 ## [0.33.0] - 2026-12-08
 
 ### Security

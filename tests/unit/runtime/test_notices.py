@@ -11,10 +11,12 @@ from fsbpyr.runtime import notices, pbs
 
 def _dist(root: Path, shipped: set[str]) -> pbs.PbsDist:
     """_ssl and zlib built in (sources of LICENSE.openssl-3.txt, zstd and zlib-ng texts),
-    _tkinter and _dbm not, and an inittab naming the first two."""
+    _tkinter and _dbm not, and an inittab naming the first two; _hashlib's HACL* object."""
     (root / "licenses").mkdir(parents=True)
     for name in shipped:
         (root / "licenses" / name).write_text(f"text of {name}")
+    (root / "build" / "Modules" / "_hacl").mkdir(parents=True)
+    (root / "build" / "Modules" / "_hacl" / "Hacl_HMAC.o").write_bytes(b"BC")
     (root / "inittab.c").write_text('{"_ssl", PyInit__ssl}, {"zlib", PyInit_zlib}, '
                                     '{"_hashlib", PyInit__hashlib}')  # fmt: skip
     extension = {"_ssl": [{"license_paths": ["licenses/LICENSE.openssl-3.txt"], "objs": [],
@@ -52,6 +54,48 @@ def test_zstd_and_hacl_texts_are_supplied_where_pbs_ships_none(tmp_path: Path) -
     assert "LICENSE.zlib-ng.txt" not in result.texts  # libz.a is classic zlib
 
 
+def _shared_layout_dist(root: Path) -> pbs.PbsDist:
+    """As python-build-standalone builds since 20261208: _ssl in the inittab, zlib, _sha2 and
+    _dbm built as shared objects too, _sha2's entry naming its own object only (3.14 and 3.15),
+    the HACL* objects beside it."""
+    (root / "licenses").mkdir(parents=True)
+    for name in ("LICENSE.cpython.txt", "LICENSE.openssl-3.txt", "LICENSE.zlib.txt",
+                 "LICENSE.bdb.txt"):  # fmt: skip
+        (root / "licenses" / name).write_text(f"text of {name}")
+    (root / "build" / "Modules" / "_hacl").mkdir(parents=True)
+    (root / "build" / "Modules" / "_hacl" / "Hacl_Hash_SHA2.o").write_bytes(b"BC")
+    (root / "inittab.c").write_text('{"_ssl", PyInit__ssl}, {"sys", NULL}')
+
+    def shared(name: str, *licenses: str) -> list[object]:
+        return [{"license_paths": [f"licenses/{text}" for text in licenses],
+                 "objs": [f"build/Modules/{name}.o"], "links": [],
+                 "shared_lib": f"install/lib/python3.14/lib-dynload/{name}.so"}]  # fmt: skip
+
+    extension = {"_ssl": [{"license_paths": ["licenses/LICENSE.openssl-3.txt"], "objs": [],
+                           "links": []}],
+                 "zlib": shared("zlib", "LICENSE.zlib.txt"), "_sha2": shared("sha2module"),
+                 "_dbm": shared("_dbm", "LICENSE.bdb.txt")}  # fmt: skip
+    return pbs.PbsDist(root, {
+        "license_path": "licenses/LICENSE.cpython.txt",
+        "build_info": {"inittab_source": "inittab.c", "extensions": extension},
+    })  # fmt: skip
+
+
+def test_the_texts_of_the_modules_pbs_builds_as_shared_objects_are_collected(
+    tmp_path: Path,
+) -> None:
+    result = notices.collect(_shared_layout_dist(tmp_path))
+
+    assert result.texts["LICENSE.zlib.txt"] == b"text of LICENSE.zlib.txt"
+    assert "LICENSE.bdb.txt" not in result.texts  # _dbm is not linked
+
+
+def test_the_hacl_text_is_included_where_no_entry_names_the_hacl_objects(tmp_path: Path) -> None:
+    result = notices.collect(_shared_layout_dist(tmp_path))
+
+    assert b"HACL* Contributors" in result.texts["LICENSE.hacl.txt"]
+
+
 def _python_dist(root: Path, python: str) -> pbs.PbsDist:
     """_ssl built in, and _zstd where ``python`` has it: PBS lists LICENSE.zstd.txt only for
     _zstd, which 3.12 and 3.13 do not have."""
@@ -75,6 +119,12 @@ def test_the_launchers_zstd_text_is_included_for_every_python(tmp_path: Path, py
     result = notices.collect(_python_dist(tmp_path, python))
 
     assert b"Zstandard" in result.texts["LICENSE.zstd.txt"]
+
+
+def test_no_hacl_text_where_the_distribution_has_no_hacl_objects(tmp_path: Path) -> None:
+    result = notices.collect(_python_dist(tmp_path, "3.14"))
+
+    assert "LICENSE.hacl.txt" not in result.texts
 
 
 @pytest.mark.parametrize("python", ["3.12", "3.13", "3.14", "3.15"])

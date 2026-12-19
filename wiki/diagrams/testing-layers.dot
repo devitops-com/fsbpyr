@@ -1,4 +1,5 @@
-// The test layers of fsbpyr v0.30.0: which make target runs each (left), the test
+// The test layers of fsbpyr v0.30.0: which make target runs each (left; tools/vm-smoke.py runs
+// only in full-suite.yml's vm-smoke jobs, on GitHub), the test
 // directories and tools/vm-smoke.py (middle), and what each exercises (right). Colours on the
 // right follow the wiki's legend: build time (blue), run time inside a built executable
 // (orange), external inputs (purple). Make targets and test directories are neutral (grey,
@@ -19,8 +20,8 @@ digraph testing_layers {
     test_portability [label="make test-portability"];
     test_el8_stub [label="make test-el8-stub"];
     test_el8_portability [label="make test-el8-portability"];
-    test_vm [label="make test-vm"];
   }
+  vm_jobs [label="full-suite.yml on GitHub:\nvm-smoke, el8-vm-smoke" style="filled" fillcolor="#f4f4f4" color="#888888"];
 
   subgraph cluster_tests {
     label="tests/, tools/"; color="#bbbbbb"; style="rounded"; fontsize=10;
@@ -67,7 +68,7 @@ digraph testing_layers {
   test_el8_stub -> el8_files [style=dashed label="-m \"not podman\""];
   test_el8_stub -> el8_test;
   test_el8_portability -> portability [style=dashed];
-  test_vm -> vmsmoke;
+  vm_jobs -> vmsmoke;
 
   unit -> python;
   unit -> boot;

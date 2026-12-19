@@ -3,9 +3,9 @@
  * Sequence (plan §3.3): check the whole file against its digest (D31), map and validate the
  * payload, check the bytecode/Python version, hold one of the app's instance slots (D45), build
  * CPython's frozen-module table from the STARTUP section (checksum-verified decompression),
- * register _fsbpyr, configure an isolated interpreter that never probes the filesystem for the
- * stdlib, and run `_fsbpyr_boot.run()` through Py_RunMain so exit codes, SystemExit and SIGINT
- * behave exactly as in CPython.
+ * register _fsbpyr and the built-in modules libpython.a's inittab lacks, configure an isolated
+ * interpreter that never probes the filesystem for the stdlib, and run `_fsbpyr_boot.run()`
+ * through Py_RunMain so exit codes, SystemExit and SIGINT behave exactly as in CPython.
  */
 #include "launcher.h"
 
@@ -39,6 +39,12 @@ __attribute__((used)) static const char identity[] = "fsbpyr-stub-identity=" FSB
 #define MAX_STARTUP_CODE (16u << 20)
 
 struct fsb_payload fsb_self;
+
+/* The built-in extension modules that libpython.a's own inittab lacks: python-build-standalone
+ * builds the standard library's extension modules as shared objects since 20261208, and the stub
+ * links their objects instead. runtime/stub.py writes the table (inittab.c) for each link, from
+ * the distribution's PYTHON.json. */
+extern struct _inittab fsb_extensions[];
 
 #if defined(__has_feature)
 #if __has_feature(address_sanitizer)
@@ -145,6 +151,7 @@ int main(int argc, char **argv) {
         fsb_collect_when_due(app, fsb_self.header.app_name.length, argc > 0 ? argv[0] : app);
     PyImport_FrozenModules = startup_table();
     if (PyImport_AppendInittab("_fsbpyr", PyInit__fsbpyr) != 0) fatal("cannot register _fsbpyr");
+    if (PyImport_ExtendInittab(fsb_extensions) != 0) fatal("cannot register the built-in modules");
 
     PyPreConfig preconfig;
     PyPreConfig_InitIsolatedConfig(&preconfig);

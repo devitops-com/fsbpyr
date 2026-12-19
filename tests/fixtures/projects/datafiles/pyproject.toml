@@ -9,5 +9,5 @@ dependencies = ["botocore>=1.35", "pytz>=2024.1", "babel>=2.16", "matplotlib>=3.
 datafiles = "datafiles.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.13.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"

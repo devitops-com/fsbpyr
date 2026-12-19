@@ -24,9 +24,24 @@ from .hold import hold
 from .pins import PbsPin
 
 _INITTAB_ENTRY = re.compile(r'\{"([A-Za-z0-9_.]+)",\s*PyInit_')
+_INITTAB_NAME = re.compile(r'\{"([A-Za-z0-9_.]+)",')  # builtins, sys, marshal, _warnings too
 _LLVM_BITCODE = re.compile(r"llvm-bitcode:(\d+)\.")
 _CHUNK = 1 << 20
 _LIBZSTD = "build/lib/libzstd.a"
+_HACL = "build/Modules/_hacl"  # the HACL* objects of the hash modules
+_C_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+# The extension modules PBS builds that the stub does not link: the test modules made to be
+# loaded as shared objects, _tkinter (Tcl/Tk and X11), _dbm (Berkeley DB) and _crypt. Up to
+# 20261201 PBS built exactly these as shared objects only, every other one into libpython.a.
+# Since 20261208 it builds every extension module as a shared object but the core's, _ssl,
+# _hashlib and on 3.14 and 3.15 a few more, and no field of PYTHON.json tells these from the
+# others. A module PBS adds is linked. A change of this list or of the form of the generated
+# table (stub.inittab_source) changes the link, which the runtime id does not cover, so
+# registry.LAYOUT_VERSION is bumped with it.
+NOT_LINKED = frozenset({
+    "_crypt", "_ctypes_test", "_dbm", "_testbuffer", "_testcapi", "_testexternalinspection",
+    "_testimportmultiple", "_testlimitedcapi", "_testmultiphase", "_testsinglephase", "_tkinter",
+})  # fmt: skip
 _ZSTD_VERSION_MEMBER = "zstd_common.o"  # holds the string ZSTD_versionString() returns
 _ZSTD_STRINGS = ".rodata.str1.1"  # the object's C strings, NUL-terminated
 _ZSTD_VERSION = re.compile(rb"\d+\.\d+\.\d+")
@@ -43,6 +58,9 @@ class LinkInputs:
     extra_objects: tuple[Path, ...]  # built-in extension objects missing from libpython.a
     static_libs: tuple[Path, ...]
     system_libs: tuple[str, ...]
+    # (module, init function) of the built-in modules that libpython.a's inittab lacks, by
+    # name: the launcher registers them (stub.inittab_source, main.c)
+    registered: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,30 +121,72 @@ class PbsDist:
     def include(self) -> Path:
         return self.root / str(self.info["python_paths"]["include"])
 
+    def _inittab(self) -> str:
+        """PBS's inittab: the C source of the table libpython.a holds."""
+        return (self.root / str(self.info["build_info"]["inittab_source"])).read_text()
+
+    def inittab_modules(self) -> set[str]:
+        """The modules of PBS's inittab that have an init function: compiled into libpython."""
+        return set(_INITTAB_ENTRY.findall(self._inittab()))
+
     def builtin_modules(self) -> list[str]:
-        """Modules registered in the inittab that PBS compiled into libpython."""
-        inittab = (self.root / self.info["build_info"]["inittab_source"]).read_text()
+        """The extension modules the stub has built in: those of PBS's inittab, and those PBS
+        built as shared objects, but for NOT_LINKED, which link_inputs links from their objects
+        and the launcher registers."""
         known = self.info["build_info"]["extensions"]
-        return sorted(set(_INITTAB_ENTRY.findall(inittab)) & known.keys())
+        shared = {name for name, variants in known.items() if variants[0].get("shared_lib")}
+        return sorted((self.inittab_modules() & known.keys()) | (shared - NOT_LINKED))
+
+    def stub_builtins(self) -> tuple[str, ...]:
+        """The stub's ``sys.builtin_module_names``: every name of PBS's inittab, the modules
+        the launcher registers besides, and its own ``_fsbpyr``."""
+        names = {*_INITTAB_NAME.findall(self._inittab()), *self.builtin_modules(), "_fsbpyr"}
+        return tuple(sorted(names))
+
+    def hacl_objects(self) -> list[Path]:
+        """The HACL* objects of the hash modules, by name."""
+        return sorted((self.root / _HACL).glob("*.o"))
 
 
 def link_inputs(dist: PbsDist, archive_members: set[str]) -> LinkInputs:
-    """What to link besides libpython.a so every built-in module resolves (S1)."""
+    """What to link besides libpython.a so every built-in module resolves (S1), and the modules
+    the launcher registers, whose names go into C source (stub.inittab_source)."""
     build = dist.info["build_info"]
     extra: list[Path] = []
     static: list[Path] = []
     system = [link["name"] for link in build["core"]["links"] if link.get("system")]
-    for name in dist.builtin_modules():
+    in_libpython = dist.inittab_modules()
+    builtin = dist.builtin_modules()
+    for name in builtin:
         variant = build["extensions"][name][0]
         for obj in variant["objs"]:
             path = dist.root / obj
-            if obj.rsplit("/", 1)[-1] not in archive_members and path not in extra:
+            # A module of PBS's inittab is in libpython.a but for the objects the archive lacks
+            # by name; any other module is linked from all its objects, whatever the archive's
+            # members are called (_testinternalcapi's pytime.o is not the core's pytime.o).
+            archived = name in in_libpython and obj.rsplit("/", 1)[-1] in archive_members
+            if not archived and path not in extra:
                 extra.append(path)
         for link in variant["links"]:
             if link.get("path_static") and dist.root / link["path_static"] not in static:
                 static.append(dist.root / link["path_static"])
             elif link.get("system") and link["name"] not in system:
                 system.append(link["name"])
+    # PYTHON.json named the HACL* objects among the hash modules' objects up to 20261201, and
+    # does for 3.12 and 3.13; since 20261208 the entries of 3.14 and 3.15 name only the module's
+    # own object, so the HACL* objects that libpython.a lacks are linked by their directory.
+    for path in dist.hacl_objects():
+        if path.name not in archive_members and path not in extra:
+            extra.append(path)
+    registered = [(name, build["extensions"][name][0].get("init_fn"))
+                  for name in builtin if name not in in_libpython]  # fmt: skip
+    for name, init in registered:
+        # PBS's init_fn is "NULL" for builtins and sys; a module's init function is PyInit_*
+        if not (_C_NAME.fullmatch(name) and isinstance(init, str) and init.startswith("PyInit_")
+                and _C_NAME.fullmatch(init)):  # fmt: skip
+            raise PbsError(f"PYTHON.json names a module the launcher cannot register: {name!r} "
+                           f"(init function {init!r}); both must be C identifiers, the "
+                           "function's starting with PyInit_")  # fmt: skip
     # The launcher decodes zstd itself. 3.14's and 3.15's _zstd link libzstd.a; 3.12 and 3.13
     # have no _zstd, so no entry names the archive that PBS still ships (Phase 9 spike).
     zstd = dist.root / _LIBZSTD
@@ -137,6 +197,7 @@ def link_inputs(dist: PbsDist, archive_members: set[str]) -> LinkInputs:
         extra_objects=tuple(extra),
         static_libs=tuple(static),
         system_libs=tuple(system),
+        registered=tuple(registered),
     )
 
 

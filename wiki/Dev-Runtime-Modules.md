@@ -23,10 +23,11 @@ their command line is in `cli.py` ([Build modules](Dev-Build-Modules.md)).
 | `inputs` | the PBS release, name and SHA-256, the sysroot's identity and the layout version; apps record them as `runtime_inputs` |
 | `components` | the OpenSSL, SQLite, zlib, expat and libmpdec versions the interpreter reports, and that of the zstd the launcher links (`pbs.zstd_version`; left out when not found); apps record them as `runtime_components` |
 | `baseline` | the glibc baseline the stub is linked for: `2.34` (`pins.DEFAULT_BASELINE`, the Debian 12 sysroot) or `2.28` (the Rocky Linux 8.10 sysroot, [for EL8](#runtimes-for-glibc-228-el8)) |
+| `builtin_modules` | the stub's `sys.builtin_module_names` (`PbsDist.stub_builtins`), which the build counts among the modules found before the payload's (`assemble.runtime_module_names`, [Build modules](Dev-Build-Modules.md#assemble)); empty for an executable's own runtime, whose stub is the running interpreter |
 
 The runtime id is the first 12 hex digits of a SHA-256 over the launcher digest
 (`stub.launcher_digest`: the launcher's sources and its compiler and linker flags for the target),
-the PBS archive's name and SHA-256, the sysroot's identity and `LAYOUT_VERSION` (10), so new
+the PBS archive's name and SHA-256, the sysroot's identity and `LAYOUT_VERSION` (11), so new
 inputs never reuse an old runtime, and the two baselines have different ids. The clang and lld
 versions are not part of it. The stub records its id as the string `fsbpyr-stub-identity=<id>`,
 compiled in with `-DFSBPYR_RUNTIME_ID`, a define the launcher digest leaves out; LTO and stripping
@@ -196,8 +197,8 @@ release, which `make release-sign` signs and publishes. The rest of a 2.28 build
 [`src/fsbpyr/runtime/pins.py`](../src/fsbpyr/runtime/pins.py)
 
 The pinned inputs of every runtime. `PINS` lists one PBS archive per Python version and target:
-CPython 3.12.16, 3.13.18, 3.14.10 and 3.15.2 for `x86_64-unknown-linux-gnu` and
-`aarch64-unknown-linux-gnu`, release 20261201, flavour `pgo+lto-full`, each with its SHA-256 (a
+CPython 3.12.16, 3.13.18, 3.14.11 and 3.15.3 for `x86_64-unknown-linux-gnu` and
+`aarch64-unknown-linux-gnu`, release 20261215, flavour `pgo+lto-full`, each with its SHA-256 (a
 test compares triples and flavours with `targets.py`). Two tables name the sysroot packages per
 target, each with its SHA-256; `BASELINES` lists their baselines, newest first,
 `DEFAULT_BASELINE` (`"2.34"`) and `"2.28"`:
@@ -249,20 +250,37 @@ that exits with an error gives a `PbsError` quoting the last 500 characters of i
 Classes:
 
 - `PbsError`: a download, verification or layout problem.
-- `LinkInputs(libpython, extra_objects, static_libs, system_libs)`: what to link besides the
-  launcher's own sources.
+- `LinkInputs(libpython, extra_objects, static_libs, system_libs, registered=())`: what to link
+  besides the launcher's own sources, and `registered`, the module and init function of each
+  built-in module that libpython.a's inittab lacks, which the launcher registers
+  ([`stub`](#stub)).
 - `PbsDist(root, info)`: an extracted distribution (the directory holding `PYTHON.json`), with
   `load(root)` and the properties `version`, `python`, `tag`, `triple`, `hexversion`,
   `bytecode_magic`, `llvm_major` (from `object_file_format`; objects that are not LLVM bitcode
-  are a `PbsError`), `interpreter`, `stdlib` and `include`; `builtin_modules()` lists the
-  inittab's modules compiled into libpython.
+  are a `PbsError`), `interpreter`, `stdlib` and `include`. `inittab_modules()` lists the modules
+  of PBS's inittab that have an init function, compiled into libpython; `builtin_modules()` the
+  extension modules the stub has built in: those, and every one PBS built as a shared object
+  (`shared_lib` in `PYTHON.json`) but those of `NOT_LINKED`; `stub_builtins()` the stub's
+  `sys.builtin_module_names` (every name of PBS's inittab, `builtin_modules()` and `_fsbpyr`),
+  which `runtime.json` records; `hacl_objects()` the HACL\* objects of the hash modules
+  (`build/Modules/_hacl/*.o`).
+
+`NOT_LINKED` names the extension modules the stub does not link: the test modules made to be
+loaded as shared objects, `_tkinter`, `_dbm` and `_crypt`. Up to 20261201 PBS built exactly these
+as shared objects only; since 20261208 it builds every extension module as a shared object but
+the core's, `_ssl`, `_hashlib` and on 3.14 and 3.15 a few more, and no field of `PYTHON.json`
+tells the two kinds apart. A module PBS adds is linked.
 
 Public functions:
 
-- `link_inputs(dist, archive_members)`: `libpython.a`, the object files of built-in extension
-  modules that are not archive members, the static libraries they link, the system libraries,
+- `link_inputs(dist, archive_members)`: `libpython.a`; the objects of the built-in modules, of
+  a module of PBS's inittab those that are not archive members, of any other all of them; every
+  HACL\* object that is not an archive member, since the entries of 3.14 and 3.15 name only the
+  module's own object; each object once; the static libraries they link, the system libraries,
   and PBS's `libzstd.a` when there is one (the launcher decodes zstd itself, and 3.12 and 3.13
-  have no `_zstd` module that would name it).
+  have no `_zstd` module that would name it); and as `registered` the modules outside PBS's
+  inittab with their init functions (`init_fn`), a `PbsError` naming the module unless both are
+  C identifiers and the function's name starts with `PyInit_`.
 - `component_versions(interpreter)`: OpenSSL, SQLite, zlib, expat and libmpdec versions, as the
   interpreter reports them (`-I -c`, 60 s timeout).
 - `zstd_version(dist)`: the version of the `libzstd.a` the launcher links: the one `X.Y.Z`
@@ -410,7 +428,8 @@ Imported by: `fsbpyr.runtime.sysroot`.
 Compiles the launcher and links it statically against a PBS distribution. The launcher's files
 (`LAUNCHER_FILES`: the eleven C sources of `LAUNCHER_SOURCES`, their headers and the vendored zstd
 headers) are copied through `importlib.resources`, since they may live inside an fsbpyr executable,
-and compiled on relative paths; `-ffile-prefix-map` keeps local paths out of the binary. The fixed
+and compiled on relative paths, with `inittab.c`, which `inittab_source` writes beside them for
+each link; `-ffile-prefix-map` keeps local paths out of the binary. The fixed
 flags (`COMPILE_FLAGS`, `LINK_FLAGS`) build with full LTO, stack protection and `_FORTIFY_SOURCE`,
 warn about variable-length arrays (`-Wvla`) and stack frames over 8192 bytes, and link with a
 non-executable stack, `-z relro -z now` and stripping; they export only the `Py*` and `_Py*` symbols
@@ -442,6 +461,11 @@ Public functions:
   `triple`.
 - `stub_identity(data)`: the runtime id a stub's bytes record (the text between
   `IDENTITY_MARKER`, `fsbpyr-stub-identity=`, and the next NUL), or `None`.
+- `inittab_source(inputs)`: `inittab.c`, the table `fsb_extensions` that `main.c` hands to
+  `PyImport_ExtendInittab` before Python starts: the modules of `LinkInputs.registered` in their
+  order, with their init functions declared, and a closing entry whose name is `NULL`, which is
+  the whole table where libpython.a's own inittab has every built-in module (PBS before
+  20261208).
 - `stub_command(dist, inputs, toolchain, sources, out, sanitize=False, atomics=None,
   identity=None)`: the clang command line; `identity` adds the `FSBPYR_RUNTIME_ID` define.
 - `build_stub(dist, toolchain, out, sanitize=False, identity=None)`: link the stub into `out`,
@@ -506,9 +530,10 @@ The third-party licence notices of what a runtime links: from PBS's `licenses/` 
 distribution's own licence and the `license_paths` of every built-in module's libraries in
 `PYTHON.json`, and `LICENSE.zstd.txt` for every Python (PBS lists it only for the `_zstd` module,
 which 3.12 and 3.13 lack). Where PBS ships no text, fsbpyr supplies zstd's
-(`launcher/vendor/zstd/LICENSE`) and, when a built-in module's objects come from HACL\*, which has
-no licence entry, HACL\*'s MIT licence (`licenses/LICENSE.hacl.txt`, the directory's one file).
-`LICENSE.zlib-ng.txt` is left out (`NOT_LINKED`): `libz.a` is classic zlib. With fsbpyr's own
+(`launcher/vendor/zstd/LICENSE`) and, when the distribution has HACL\* objects
+(`PbsDist.hacl_objects`), which have no licence entry, HACL\*'s MIT licence
+(`licenses/LICENSE.hacl.txt`, the directory's one file). `LICENSE.zlib-ng.txt` is left out
+(`NOT_LINKED`): `libz.a` is classic zlib. With fsbpyr's own
 `LICENSE` (from the installed distribution, else the source checkout) the texts become RESOURCE
 files under `_fsbpyr_licenses/` in every app, where `fsbpyr inspect --licenses` reads them
 (`licensing.py`).

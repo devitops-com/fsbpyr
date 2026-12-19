@@ -209,34 +209,34 @@ def test_pin_lookup() -> None:
     ("triple", "python", "version", "sha256"),
     [
         ("x86_64", "3.12", "3.12.16",
-         "43ff94f45a5a4389e2ca457f39dfca384005cc212e502f854bee7e349c8eccd2"),
+         "eff872bb6a82e410bc3299ebde0ab017db93baace8635215644c27ed1a9c5cdf"),
         ("x86_64", "3.13", "3.13.18",
-         "8c200ab9c362f1644fbe385b64dff5f77afb73626c3e549071dd7e9d4d956c75"),
-        ("x86_64", "3.14", "3.14.10",
-         "a302dcf98d9950dafdc2e724040f683957d776666d0a915e510b49d3809c607e"),
-        ("x86_64", "3.15", "3.15.2",
-         "f4037fd88a423b1dd731dee22a2a0a1850692b9ddc8467da50df0faf96fd2c8f"),
+         "c7446c04b81330391f2c1da0a72bc83fef5ecb125f66e3de584d0955ce11143a"),
+        ("x86_64", "3.14", "3.14.11",
+         "10dca0b1914c61388687fa58b5df47b9aed7ced8aa0738c19775577d65a8ea74"),
+        ("x86_64", "3.15", "3.15.3",
+         "c6c9271d0d24d69cefb9af9c43e9f1f183d54ef5d3ba65383a14b999768a5b0c"),
         ("aarch64", "3.12", "3.12.16",
-         "2fef748289705ade57e1ed3fb7a6c5850703e8b172e4926a1f758b68ca78c44f"),
+         "a998c6e1aa5032e26f6789e86b39bb51ffd1ea1421b0fc07bd01b0797e9fe6a7"),
         ("aarch64", "3.13", "3.13.18",
-         "5985b636f75bb1901faaba2bf31642df79590bdd1054c6eaaccdaa4a64dec0b5"),
-        ("aarch64", "3.14", "3.14.10",
-         "ccd5f955a345ccb2071efc7bd25cffbca023128940743c111c7a2f91c1a549a8"),
-        ("aarch64", "3.15", "3.15.2",
-         "206d9bfb31f2563954c3144ffd421ec907adf6f05f00af1ebccb02e3c9e406ed"),
+         "ab618cd301e5868469a7226485fb769f8fa87bd5a1c37e45d0b926e01667583a"),
+        ("aarch64", "3.14", "3.14.11",
+         "b1fb2a3a790f5d191f94ba59b0a7b53409058e9d87c566d909d3d5104a389bdd"),
+        ("aarch64", "3.15", "3.15.3",
+         "f531e9b2f341b7d1bc31fd9b30a676cf70ba455eb58a3160d0dd65a43f5d97e8"),
     ],
 )  # fmt: skip
-def test_every_version_is_pinned_to_release_20261201(
+def test_every_version_is_pinned_to_release_20261215(
     triple: str, python: str, version: str, sha256: str
 ) -> None:
     pin = pin_for(python, f"{triple}-unknown-linux-gnu")
 
     assert (pin.version, pin.release, pin.flavor, pin.sha256) == (
-        version, "20261201", "pgo+lto-full", sha256,
+        version, "20261215", "pgo+lto-full", sha256,
     )  # fmt: skip
     assert pin.url == (
-        "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/"
-        f"cpython-{version}%2B20261201-{triple}-unknown-linux-gnu-pgo%2Blto-full.tar.zst"
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/"
+        f"cpython-{version}%2B20261215-{triple}-unknown-linux-gnu-pgo%2Blto-full.tar.zst"
     )
 
 
@@ -272,6 +272,7 @@ def test_build_runtime_orchestrates_and_caches(
     components = {"openssl": "OpenSSL 3.5.9 29 Sep 2026", "sqlite": "3.53.1"}
     monkeypatch.setattr(pbs, "component_versions", lambda interpreter: dict(components))
     monkeypatch.setattr(pbs, "zstd_version", lambda dist: "1.5.7")
+    monkeypatch.setattr(pbs.PbsDist, "stub_builtins", lambda self: ("_fsbpyr", "math", "sys"))
     suffixes = (".cpython-314-x86_64-linux-gnu.so", ".abi3.so", ".so")
     monkeypatch.setattr(pbs, "extension_suffixes", lambda interpreter: suffixes)
     monkeypatch.setattr(registry, "find_toolchain", lambda major, explicit: Toolchain(
@@ -321,7 +322,10 @@ def test_build_runtime_orchestrates_and_caches(
     with pytest.raises(registry.RuntimeCacheError, match=r"no runtime for Python 3\.14"):
         registry.find_runtime("3.14", cache=tmp_path, baseline=other)
     assert runtime.components == {**components, "zstd": "1.5.7"}  # the launcher's libzstd.a
-    assert runtime.extension_suffixes == suffixes  # the interpreter's, not PYTHON.json's [".so"]
+    # the interpreter's suffixes, not PYTHON.json's [".so"]; the stub's built-in modules
+    assert (runtime.extension_suffixes, runtime.builtin_modules) == (
+        suffixes, ("_fsbpyr", "math", "sys"),
+    )  # fmt: skip
     assert runtime.inputs == {
         "pbs": {"release": pin.release, "name": pin.name, "sha256": pin.sha256},
         "sysroot": sysroot_pin.identity,

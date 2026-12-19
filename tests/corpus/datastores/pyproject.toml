@@ -9,7 +9,7 @@ dependencies = ["sqlalchemy[asyncio]>=2", "aiosqlite>=0.20", "redis>=5", "fakere
 corpus-datastores = "corpus_datastores.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.13.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"
 
 [tool.fsbpyr]

@@ -95,6 +95,7 @@ def run(boot_modules: list[str]) -> dict[str, Any]:
         "builtin_or_frozen": sorted(
             {*sys.builtin_module_names, *_imp._frozen_module_names()}  # type: ignore[attr-defined]
         ),
+        "builtin_modules": sorted(sys.builtin_module_names),
     }
     _resources(out)
     _modules(out, root)

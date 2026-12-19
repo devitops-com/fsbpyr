@@ -1,6 +1,6 @@
 [project]
 name = "fsbpyr"
-version = "0.33.0"
+version = "0.34.0"
 description = "Fast single-binary Python CLI runtime and packager"
 authors = [{ name = "Kresimir Sparavec", email = "ksparavec@devitops.com" }]
 license = "LicenseRef-fsbpyr-MIT-with-runtime-exception"
@@ -16,7 +16,7 @@ dependencies = [
 fsbpyr = "fsbpyr.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.14.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"
 
 [dependency-groups]

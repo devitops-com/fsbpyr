@@ -37,7 +37,7 @@ dependencies = ["<package>>=<version>"]
 corpus-<app> = "corpus_<package>.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.17,<0.13.0"]
+requires = ["uv_build>=0.12.17,<0.15.0"]
 build-backend = "uv_build"
 ```
 

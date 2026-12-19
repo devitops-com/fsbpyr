@@ -25,7 +25,7 @@ digraph launcher_startup {
   due       [label="8. cache collection due?\n(fsb_collect_when_due)"];
 
   frozen    [label="9. frozen-module table from\nSTARTUP (decompressed)"];
-  inittab   [label="10. register _fsbpyr\n(PyImport_AppendInittab)"];
+  inittab   [label="10. register _fsbpyr and the built-in\nmodules libpython.a's inittab lacks\n(PyImport_AppendInittab,\nPyImport_ExtendInittab)"];
   config    [label="11. isolated config,\nprefixes pinned to the executable"];
   init      [label="12. Py_InitializeFromConfig"];
   run       [label="13. Py_RunMain runs\nimport _fsbpyr_boot; _fsbpyr_boot.run()"];
@@ -44,7 +44,7 @@ digraph launcher_startup {
   x7  [label="exit 70: refusing to start (all slots taken);\nexit 0 if FSBPYR_GC=background"];
   x8  [label="detached collector: /proc/self/exe\nexecuted with FSBPYR_GC=background"];
   x9  [label="exit 70: startup modules invalid,\ncorrupt, too many, or no memory"];
-  x10 [label="exit 70: cannot register _fsbpyr"];
+  x10 [label="exit 70: cannot register _fsbpyr\nor the built-in modules"];
   x11 [label="exit 70: executable path not absolute;\nCPython's exit on a config error"];
   x12 [label="CPython's exit\n(Py_ExitStatusException)"];
   x13 [label="exit with the status Py_RunMain returns;\nexit 70 from the boot code: cache\ndirectory refused (os._exit)"];

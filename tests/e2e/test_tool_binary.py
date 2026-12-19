@@ -26,7 +26,7 @@ FREEZE = f"{FLAKE8}\nmccabe==0.7.0\n{PYCODESTYLE}\n{PYFLAKES}\n"
 SAMPLE = "import os\n\n\ndef f( x ):\n    return x+1\n"
 LIBRARY = (
     '[project]\nname = "{name}"\nversion = "1.0"\nrequires-python = ">=3.12"\n{scripts}'
-    '[build-system]\nrequires = ["uv_build>=0.12.17,<0.13.0"]\nbuild-backend = "uv_build"\n'
+    '[build-system]\nrequires = ["uv_build>=0.12.17,<0.15.0"]\nbuild-backend = "uv_build"\n'
 )
 
 

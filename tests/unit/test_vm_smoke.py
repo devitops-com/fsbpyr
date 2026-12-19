@@ -1,5 +1,5 @@
 """tools/vm-smoke.py: the pin table's shape (no network), the cpio archive and the RPM reader,
-the console parsing and the checks. The VM itself runs in `make test-vm` and CI's vm-smoke job."""
+the console parsing and the checks. The VM itself runs in CI's vm-smoke jobs, on GitHub only."""
 
 import importlib.util
 import io

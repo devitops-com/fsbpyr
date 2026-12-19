@@ -18,6 +18,13 @@ Spike code lives in `spikes/`. Build outputs go to `spikes/.out/`, which is git-
 
 ## S1 — Static link of PBS CPython
 
+Note (2026-12-19): the archive layout this spike and the Phase 9 spike below record changed
+with PBS 20261208. Since then PBS builds the standard library's extension modules as shared
+objects, and `libpython.a` and its inittab hold the core, `_ssl`, `_hashlib` and on 3.14 and
+3.15 a few more (`libpython3.14.a` of 20261215: 193 members, 36 names in the inittab).
+fsbpyr links the other modules from their objects and registers them itself (`pbs.NOT_LINKED`,
+`inittab.c`; docs/IMPLEMENTATION_PLAN.md, Phase 9's entry of 2026-12-19).
+
 1. **What libpython.a contains.** `libpython3.14.a` (276 members) has the core, `config.o`
    (the inittab) and every built-in extension object **except the HACL\* hash objects**. The
    missing objects are found by taking the modules registered in `build/Modules/config.c` and
