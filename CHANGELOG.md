@@ -10,6 +10,8 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-19
+
 ### Security
 - **The runtime is python-build-standalone 20261215's (was 20261201's): CPython 3.14.11 and 3.15.3
   (were 3.14.10 and 3.15.2), with 3.12.16 and 3.13.18 as before**, still the newest releases of
