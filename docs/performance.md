@@ -153,6 +153,38 @@ build of `hello` is slower in both runs, by 6.97 and 2.13 ms, where 0.34.0's own
 0.33.0's own figure differed by 128 KiB between the runs; `native` 24 KiB higher and 52 KiB lower)
 and `inspect --verify` are within noise.
 
+### 0.35.0 against 0.34.0 (2026-12-20)
+
+0.34.0's released `fsbpyr-3.14-x86_64-linux-gnu` (its SHA-256 checked against that release's
+`SHA256SUMS`) and `dist/fsbpyr` built from 0.35.0's source at 8e14d35 by `bash
+tools/bootstrap.sh --from-source` (its stage 3; stages 1, 2 and 3 were identical), before the
+release commit and the tag: it reports itself as `untagged-8e14d35b`, and the release's own
+executable will differ from it in the version it records. Two runs of 201 rounds:
+
+| Measure | 0.34.0 | 0.35.0 | Change |
+|---|---|---|---|
+| start of `hello`, p50 | 7.83, 7.82 ms | 8.00, 8.02 ms | +2.2, +2.6 % |
+| start of `hello`, p90 | 8.11, 8.13 ms | 8.14, 8.15 ms | +0.4, +0.3 % |
+| start of `native`, p50 | 25.97, 25.96 ms | 26.02, 26.06 ms | +0.2, +0.4 % |
+| start of `native`, p90 | 26.23, 26.22 ms | 26.28, 26.23 ms | +0.2, +0.0 % |
+| integrity check of `hello`, p50 | 1.70, 1.70 ms | 1.70, 1.71 ms | -0.0, +0.5 % |
+| peak RSS of `hello` | 14,720, 14,836 KiB | 14,744, 14,812 KiB | +0.2, -0.2 % |
+| peak RSS of `native` | 22,704, 22,900 KiB | 22,792, 22,832 KiB | +0.4, -0.3 % |
+| build of `hello`, p50 | 479.88, 478.88 ms | 484.90, 481.24 ms | +1.0, +0.5 % |
+| `inspect --verify` of itself, p50 | 120.49, 122.15 ms | 120.51, 121.84 ms | +0.0, -0.3 % |
+| size of fsbpyr | 29,671,682 bytes | 29,684,642 bytes | +0.0 % |
+| size of `hello`, of `native` | 27,988,146, 28,134,316 bytes | 27,994,226, 28,140,412 bytes | +0.0, +0.0 % |
+| bare CPython, p50 (the same for both) | 5.54, 5.53 ms | 5.54, 5.53 ms | = |
+
+`hello` starts 0.17 and 0.20 ms later with 0.35.0 (p90: 0.03 and 0.02 ms) and `native` 0.05 and
+0.10 ms later (p90: 0.05 and 0.01 ms), where 0.34.0's own p50 of `hello` differed by 0.01 ms
+between the runs, so the shift of `hello` is consistent and small; none of it was traced further
+(D37). fsbpyr is 12,960 bytes larger, `hello` 6,080 and `native` 6,096; the cause was not checked.
+The build of `hello` is slower in both runs, by 5.02 and 2.36 ms, where 0.34.0's own figure
+differed by 1.00 ms between the runs. The integrity check, peak RSS (`hello` 24 KiB higher and
+24 KiB lower, `native` 88 KiB higher and 68 KiB lower, where 0.34.0's own figures differed by 116
+and 196 KiB between the runs) and `inspect --verify` are within noise.
+
 ## Starting a no-op app
 
 The app's `main()` returns at once; on Python 3.14 the executable is 27.8 MB (0.24.0 and 0.25.0:
