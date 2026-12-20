@@ -10,6 +10,8 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-20
+
 ### Added
 - **`python-interpreter`: an executable of several commands can be the Python interpreter that
   `sys.executable` promises, for every caller** (D47, proposed with this change). Built with
