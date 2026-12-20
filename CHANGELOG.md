@@ -42,6 +42,13 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
   when they differ it stops, names both commits and prints the commands that bring the checkout
   there (`git fetch hub`, `git log --oneline HEAD..hub/main`, `git merge --ff-only hub/main`). It
   still never pulls.
+- **The release is built on the current Debian trixie image** (`debian:trixie@sha256:a6a49c76…`, was
+  `3cda3ca4…`; still Debian 13.8), in the Containerfile, `build.yml`, `downloads.yml`, `el8.yml` and
+  `full-suite.yml`. Of the image's 78 packages only `libc6` and `libc-bin` (2.41-12+deb13u5 to
+  2.41-12+deb13u6), `libssl3t64` and `openssl-provider-legacy` (3.5.9-1~deb13u1 to
+  3.5.10-1~deb13u1), `libzstd1` (1.5.7+dfsg-1 to 1.5.7+dfsg-1+deb13u1) and `login.defs` and `passwd`
+  (1:4.17.4-2 to 1:4.17.5-0+deb13u1) differ from the last one, on amd64 and arm64, read from the
+  registry's layers. (#177)
 
 ## [0.34.0] - 2026-12-19
 

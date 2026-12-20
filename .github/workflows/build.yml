@@ -47,7 +47,7 @@ jobs:
     # the multi-arch index's, so each runner pulls its own architecture. It installs no tools,
     # so the job does: a few packages from Debian's own repository, the pinned uv
     # (tools/release/uv.version) and the Python of .python-version.
-    container: docker.io/library/debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+    container: docker.io/library/debian:trixie@sha256:a6a49c76a9f57125e5351d1fabd20e68b6ee5a0d4a2346dc95e793f240f081c9
     timeout-minutes: 75
     env:
       TARGET: ${{ matrix.target }}
@@ -251,7 +251,7 @@ jobs:
     name: reproduce (${{ matrix.target }}, Python ${{ matrix.python }})
     if: inputs.checks
     runs-on: ${{ matrix.runner }}
-    container: docker.io/library/debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+    container: docker.io/library/debian:trixie@sha256:a6a49c76a9f57125e5351d1fabd20e68b6ee5a0d4a2346dc95e793f240f081c9
     timeout-minutes: 75
     strategy:
       fail-fast: false
