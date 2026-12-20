@@ -1893,6 +1893,9 @@ compare jobs or the short asset names, later entries below and D42 apply.
     this PBS release (issue #169), and `uv_build>=0.12.17,<0.15.0` is required, since uv 0.14.0
     builds a project that requires an older `uv_build` with one it fetches, not its bundled one;
     the trixie image stays `debian:trixie@sha256:3cda3ca4…`, which the registry still serves.
+  - 2026-12-20 (unreleased): the trixie image moves to `debian:trixie@sha256:a6a49c76…` (still
+    Debian 13.8; upstream-watch's issue #177), in the Containerfile, build.yml, downloads.yml,
+    el8.yml and full-suite.yml; the PBS 20261215 and uv 0.14.0 pins stay.
 
   **Steps** (a target is done when, on its own runner, the full suite passes with that
   target's skip list, the three-stage bootstrap is byte-identical and an independent rebuild
