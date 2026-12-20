@@ -53,7 +53,7 @@ reference" value.
 
 ## From `run()` to the app
 
-![Boot startup: _fsbpyr_boot.run() installs the import machinery, makes the command links for FSBPYR_INSTALL_LINKS and exits, or sets sys.argv[0], undoes the restart idiom, parses a command table and applies the service policies; then it serves a multiprocessing or helper-interpreter child, FSBPYR_GC or a self-test, or chooses the command and runs the target; a refused cache directory ends the start with exit 70](images/boot-startup.svg)
+![Boot startup: _fsbpyr_boot.run() installs the import machinery, makes the command links for FSBPYR_INSTALL_LINKS and exits, or sets sys.argv[0], undoes the restart idiom, parses a command table and applies the service policies; then it serves a multiprocessing or helper-interpreter child, FSBPYR_GC or a self-test, or chooses the command and runs the target, or, built with python-interpreter, runs a file named with a / or a program on a pipe as Python when no command is named; a refused cache directory ends the start with exit 70](images/boot-startup.svg)
 
 `_fsbpyr_boot.run()`:
 
@@ -84,7 +84,10 @@ reference" value.
     code must not run on the build host; then prints `fsbpyr selftest ok: <app>`, which the
     build's smoke test (`smoke_test` in [`build.py`](../src/fsbpyr/build.py)) requires.
 13. With a table of commands, chooses the command `argv` names
-    ([Several commands in one executable](#several-commands-in-one-executable)).
+    ([Several commands in one executable](#several-commands-in-one-executable)); in an
+    executable built with `python-interpreter`, a start that names none may run a Python file
+    of the host or a piped program instead (`_command`,
+    [Python files of the host](#python-files-of-the-host)).
 14. For a target below `_fsbpyr_scripts`, puts its module's directory, as `__file__` shows it
     (`<dir of exe>/sub` for `_fsbpyr_scripts.sub.tool`), first on `sys.path`, as
     `python dir/script.py` does.
@@ -120,9 +123,15 @@ A build with several commands ([Build modules](Dev-Build-Modules.md)) stores the
   name), else that basename without `.py` (a `name.py` link an old crontab line runs).
 - Else, as `<exe> COMMAND args...`, the command `argv[1]` names exactly, which then sees
   `[COMMAND, *args]`, as through its link. A command name cannot hold a `/`, so
-  `<exe> /path/to/command` is the restart idiom or a file argument.
+  `<exe> /path/to/command` is the restart idiom or a file argument (with `python-interpreter`,
+  a Python file to run).
+- Else, in an executable built with `python-interpreter`, `_command` in the boot module runs
+  the start as Python where it has one of the two forms
+  ([Python files of the host](#python-files-of-the-host)).
 - Else it writes `usage: <name> COMMAND [ARGUMENT...]` and the commands to stderr (after
-  `<name>: unknown command '<argument>'` when an argument was given) and exits 2.
+  `<name>: unknown command '<argument>'` when an argument was given) and exits 2; with
+  `python-interpreter` the usage has a second line,
+  `<name> PATH [ARGUMENT...]  (a Python file, named with a "/"; with no argument, a Python program on a pipe)`.
 
 A start under a command's name that is not the executable's (`commands.is_sibling`: a symlink
 named for the command, since `sys.executable` is the resolved path) is never a helper interpreter:
@@ -286,6 +295,39 @@ Multiprocessing children start from `/proc/self/exe` (the `multiprocessing.spawn
 parent and children never run different versions of the file. Users' view:
 [`interpreter-reexec`](User-Settings.md#interpreter-reexec).
 
+## Python files of the host
+
+A build with `python-interpreter` (D47) records `"python_interpreter": true` in `build_info`.
+`_command`, which `run()` calls in step 13 instead of `commands.choose`, looks the command up
+with `commands.find`; when there is none and the build information holds the key's name (a
+search of the string, before anything is parsed or imported), it imports
+`_fsbpyr_rt.interpreter`, whose `chosen` parses `build_info` and `program` returns the code
+`argv` asks for:
+
+- `<exe> PATH [ARGUMENT...]`, PATH holding a `/`: the file as `python PATH ARGUMENT...` runs
+  it. `sys.argv` is `argv[1:]`, the directory of the file's real path goes first on `sys.path`,
+  and `__main__` gets `__file__` (PATH made absolute against the working directory, nothing
+  collapsed), a `SourceFileLoader` as `__loader__` and, below 3.15, `__cached__ = None`. A file
+  that cannot be read ends with `<argv[0]>: can't open file '<path>': [Errno N] <text>` and
+  exit 2, as under CPython.
+- `<exe>` alone, descriptor 0 a FIFO or a socket: the program read from standard input to its
+  end, with `sys.argv == ['']`, `''` first on `sys.path` and `__file__` `<stdin>`.
+
+Both drop `_fsbpyr_boot` from `__main__`'s names and compile with `dont_inherit`; a syntax
+error goes to `sys.excepthook` without a frame of the module and ends with exit 1. Anything
+else (a terminal, `/dev/null`, a file or no descriptor 0 as standard input, an option, `-`, a
+word without a `/`) gives `None`, and `choose(..., python=True)` writes the usage with its
+second line and exits 2. `_command` runs the code with `exec` in `__main__`'s namespace and then
+`sys.exit()`: the `exec` is in the boot module, whose frames the excepthook hides, so a
+traceback starts at the program's own frame, as under `python FILE`.
+
+This comes after every child check of step 9, GC and the self-test, so `-m`, `-c` and payload
+scripts stay `reexec`'s; the build requires `interpreter-reexec = true` with the setting, so
+the program's own `-m` and `-c` children run as Python. No caller is checked
+([Security](Dev-Security.md#python-files-of-the-host)). A start that names a command costs a
+second `find`; one that names none in an executable without the setting, a search of
+`build_info`.
+
 ## Services and containers
 
 - **`PYTHONUNBUFFERED`**, set and not empty, makes the launcher configure stdout and stderr
@@ -310,8 +352,8 @@ pipes), so with it set the boot module first compares stdout's and stderr's devi
 Imports below use the names inside the executable (`_fsbpyr_rt.<name>`); the module graph lists
 them as `fsbpyr.boot._fsbpyr_rt.<name>`. `_fsbpyr_boot`, `native`, `resources`, `metadata`,
 `selftest` and `trace` also import the launcher's built-in `_fsbpyr` at module level, `fixups`
-inside one function; `gc`, `mp`, `reexec`, `commands`, `links`, `restart` and `service` do not
-use it.
+inside one function; `gc`, `mp`, `reexec`, `interpreter`, `commands`, `links`, `restart` and
+`service` do not use it.
 
 ### `_fsbpyr_boot`
 
@@ -345,6 +387,7 @@ Public functions:
 Rules it enforces: those above.
 
 Imports: `_fsbpyr_rt.native`, `_fsbpyr_rt.mp`, `_fsbpyr_rt.restart`, `_fsbpyr_rt.reexec`,
+`_fsbpyr_rt.interpreter`,
 `_fsbpyr_rt.resources`, `_fsbpyr_rt.metadata`, `_fsbpyr_rt.commands`, `_fsbpyr_rt.service`,
 `_fsbpyr_rt.links`, `_fsbpyr_rt.trace`, `_fsbpyr_rt.selftest`, `_fsbpyr_rt.fixups` (all lazy).
 Imported by: none in the package graph; the launcher imports it by name.
@@ -460,8 +503,9 @@ Public functions:
   than the executable's own.
 - `find(commands, argv)`: `(target, shift)` for the command `argv` starts, `shift` saying whether
   `argv` loses its first item; `None` if it starts none.
-- `choose(commands, argv)`: the target of the command `argv` starts, shifting `argv` for
-  `<exe> COMMAND`; without a command, the usage on stderr and exit 2.
+- `choose(commands, argv, *, python=False)`: the target of the command `argv` starts, shifting
+  `argv` for `<exe> COMMAND`; without a command, the usage on stderr and exit 2, with
+  `python` its second line for the forms `_fsbpyr_rt.interpreter` runs.
 
 Imports: none.
 Imported by: `_fsbpyr_boot`, `_fsbpyr_rt.links`, `_fsbpyr_rt.mp`; in the tool, `fsbpyr.build`,
@@ -579,6 +623,27 @@ imported, and a script must be a payload module file whose spec has that origin.
 
 Imports: `_fsbpyr_rt.mp`, `_fsbpyr_rt.restart` (top).
 Imported by: `_fsbpyr_boot`.
+
+### `interpreter`
+
+[`src/fsbpyr/boot/_fsbpyr_rt/interpreter.py`](../src/fsbpyr/boot/_fsbpyr_rt/interpreter.py)
+
+[Python files of the host](#python-files-of-the-host), for an executable built with
+`python-interpreter` (D47). `EXIT_USAGE` is 2, CPython's status for a file it cannot open.
+
+Public functions:
+
+- `chosen(build_info)`: whether the build information says `"python_interpreter": true`.
+- `program(argv)`: the compiled code `argv` asks for, a file named with a `/` or a program on a
+  pipe or a socket as standard input, with `sys.argv`, `sys.path` and `__main__` made what
+  `python` makes them; `None` when `argv` names no program.
+
+Rules it enforces: only those two forms; standard input is read only when it is a FIFO or a
+socket; a file that cannot be read and a syntax error end as under CPython (exit 2 and 1).
+
+Imports: none.
+Imported by: `_fsbpyr_boot` (lazy, only for a start that names no command in an executable
+whose build information holds the key).
 
 ### `fixups`
 

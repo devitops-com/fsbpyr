@@ -103,7 +103,7 @@ equal), for two things:
 | 24 | 32 | `generation_id` (native cache generation, §7 of the plan) |
 | 56 | 8 | `app_name` — Str |
 | 64 | 8 | `entrypoint` — Str (`module:attr` or `module`; for several commands, newline-separated `name=target` lines, see below) |
-| 72 | 8 | `build_info` — Str (JSON for `inspect`; the runtime reads its `resources` key, D27) |
+| 72 | 8 | `build_info` — Str (JSON for `inspect`; the runtime reads its `resources` key, D27, and `python_interpreter`, D47) |
 | 80 | 8 × 16 | section table: `(u64 offset, u64 count)` for each section below, in this order |
 
 **Str** is `(u32 offset, u32 length)` into the string table. Every string is stored as UTF-8
@@ -370,9 +370,10 @@ project's directory: nothing in it names the builder's paths, time or host.
 | `zstd_level` | the zstd level of the app's content and of every block |
 | `native_compression` | `xz -6` or `zstd`: how native files are stored |
 | `interpreter_reexec` | what a child process of this executable that asks for Python (`-m MODULE`, `-c CODE`, a `.py` file of the payload) gets: `true` runs it as the interpreter would (D23), `false` runs the app, `null` (not set) refuses it with exit 70 (D44) |
+| `python_interpreter` | only in an app built with `python-interpreter` (D47): `true`; a start that names no command then runs a Python file named with a `/`, or a program on a pipe or a socket as standard input, as Python. Read at such a start only (`_command` in `_fsbpyr_boot.py`); an app without the key never does |
 
 The keys come from `src/fsbpyr/assemble.py` (the runtime's) and `src/fsbpyr/build.py` (the
-application's); see D28, D26, NAT-2, D29, D33, D23 and D27 for their history.
+application's); see D28, D26, NAT-2, D29, D33, D23, D27 and D47 for their history.
 
 `dists[].source` is one of:
 

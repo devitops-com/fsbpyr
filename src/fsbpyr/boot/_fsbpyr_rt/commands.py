@@ -6,13 +6,17 @@ that ``basename(argv[0])`` names (a link, or the executable under that name), th
 with ``.py`` stripped, then, as ``<exe> COMMAND args...``, the command ``argv[1]`` names
 exactly; ``sys.argv`` then loses its first item, so the command sees its own name as through a
 link. Otherwise the commands are listed on stderr and the exit status is 2. An argument is
-never a path here: ``<exe> /path/to/command`` is the restart idiom or a file argument.
+never a path here: ``<exe> /path/to/command`` is the restart idiom or a file argument (with
+``python-interpreter``, D47, a Python file to run: ``_fsbpyr_rt.interpreter``).
 Only the entry point's text and ``argv`` are read.
 """
 
 import sys
 
 EXIT_USAGE = 2
+# the usage's second line in an executable that is a Python interpreter too (D47)
+_PYTHON = ('PATH [ARGUMENT...]  (a Python file, named with a "/"; with no argument, a Python '
+           "program on a pipe)")  # fmt: skip
 
 
 def parse(table: str) -> dict[str, str]:
@@ -47,9 +51,10 @@ def find(commands: dict[str, str], argv: list[str]) -> tuple[str, bool] | None:
     return None
 
 
-def choose(commands: dict[str, str], argv: list[str]) -> str:
+def choose(commands: dict[str, str], argv: list[str], *, python: bool = False) -> str:
     """The target of the command ``argv`` starts; ``argv`` is shifted for ``<exe> COMMAND``.
-    Without a command the usage goes to stderr and this exits 2."""
+    Without a command the usage goes to stderr and this exits 2; with ``python`` the usage also
+    shows what the executable runs as Python (``python-interpreter``, D47)."""
     found = find(commands, argv)
     if found is not None:
         target, shift = found
@@ -59,5 +64,8 @@ def choose(commands: dict[str, str], argv: list[str]) -> str:
     program = argv[0].rpartition("/")[2] if argv else "COMMAND"
     unknown = f"{program}: unknown command {argv[1]!r}\n" if len(argv) > 1 else ""
     listing = "\n".join(f"  {name}" for name in commands)
-    sys.stderr.write(f"{unknown}usage: {program} COMMAND [ARGUMENT...]\ncommands:\n{listing}\n")
+    also = f"       {program} {_PYTHON}\n" if python else ""
+    sys.stderr.write(
+        f"{unknown}usage: {program} COMMAND [ARGUMENT...]\n{also}commands:\n{listing}\n"
+    )
     raise SystemExit(EXIT_USAGE)

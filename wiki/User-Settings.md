@@ -3,7 +3,9 @@
 Most build settings can live in the project's `pyproject.toml` under `[tool.fsbpyr]`, so that a
 plain `fsbpyr build` always builds the app the same way. Options on the command line win over
 the table, both ways for on/off settings. This page lists the keys, says where scripts keep their settings, then explains the three
-settings that real apps need, with examples from the [test corpus](User-Examples.md).
+settings that real apps need, with examples from the [test corpus](User-Examples.md), and
+[`python-interpreter`](#python-interpreter), for tools that run a Python file of the host
+through `sys.executable`.
 
 ## Every key
 
@@ -21,6 +23,7 @@ fast-compression = true            # as --fast-compression
 fs-packages = ["mypkg.templates"]  # as --fs-package
 allow-system-libs = ["libcuda.so.1"]  # as --allow-system-lib
 interpreter-reexec = true          # as --interpreter-reexec
+# python-interpreter = true        # as --python-interpreter (several commands only)
 smoke-args = ["--version"]         # as --smoke-args "--version"
 strict = true                      # as --strict
 ```
@@ -39,12 +42,15 @@ strict = true                      # as --strict
 | `fs-packages` | list of package names (dotted names allowed) | `--fs-package` |
 | `allow-system-libs` | list of library file names (no `/`) | `--allow-system-lib` |
 | `interpreter-reexec` | boolean, or unset | `--interpreter-reexec` / `--no-interpreter-reexec` |
+| `python-interpreter` | boolean, default false; true needs `interpreter-reexec = true` | `--python-interpreter` / `--no-python-interpreter` |
 | `smoke-args` | list of strings | `--smoke-args` |
 | `strict` | boolean | `--strict` |
 
 An unknown key stops the build and names the supported keys; a value of the wrong type stops it
 and names the key and the value. `fast-compression` and `best-compression` exclude each other,
-and a compression flag on the command line replaces the other one set in the table. `--offline`,
+and a compression flag on the command line replaces the other one set in the table.
+`python-interpreter = true` without `interpreter-reexec = true`, from the table or the command
+line, stops the build. `--offline`,
 `--hints`, `--smoke`, `--signing-key` and `--verbose` exist on the command line only (a signing
 key's path belongs to the machine that builds). What each setting does is on
 [Building an app](User-Building.md#options).
@@ -95,6 +101,7 @@ app:
 | A template, data file or plugin that is not found, though the package ships it | [`fs-packages`](#fs-packages) |
 | The build stops: `native files need libraries that are neither bundled nor standard system libraries` | [`allow-system-libs`](#allow-system-libs) |
 | The build warns `these may start helper interpreters through sys.executable: ...`, or a child process exits 70 with `fsbpyr: refusing to run ... as Python` | [`interpreter-reexec`](#interpreter-reexec) |
+| A tool that runs a Python file of the host through `sys.executable` (Ansible's modules on the implicit `localhost`) gets `<name>: unknown command '/path/to/file.py'` and the usage | [`python-interpreter`](#python-interpreter) |
 
 The note in the first row is missing when the app catches the error itself or installs its own
 `sys.excepthook` (typer does), and a package that only checks whether its files exist
@@ -270,3 +277,62 @@ script).
 However an app starts copies of itself, no more of them run at once than its instance limit
 allows (`FSBPYR_MAX_INSTANCES`, [Running](User-Running.md#environment-variables)): a start beyond
 the limit exits 70.
+
+## `python-interpreter`
+
+**What it is for.** Some tools hand `sys.executable` a Python file of the host to run, as they
+would hand it to `python`. Ansible runs each module on the implicit `localhost` as
+`sys.executable <tmp>/AnsiballZ_x.py` through `/bin/sh`, with pipelining as `sys.executable`
+alone with the module on standard input, and with become behind `sudo`. In an executable
+`sys.executable` is the app, and such a start names none of its commands, so an executable of
+several commands prints its usage and exits 2. Built with `python-interpreter = true`
+(`--python-interpreter`), the executable runs a start that names no command as Python in two
+forms:
+
+| Start | What runs |
+|---|---|
+| `app PATH [ARGUMENT...]`, PATH holding a `/` | the file, as `python PATH ARGUMENT...` runs it: `sys.argv` is `[PATH, ARGUMENT...]`, the directory of the file's real path is first on `sys.path`, and the file runs as `__main__` |
+| `app` alone, with a pipe or a socket as standard input | the program read from standard input, as `python` runs it: `sys.argv` is `['']` |
+
+Every other start does what it did. A start under a command's name (its link) and
+`app COMMAND ...` run that command; any other start that names no command (a word without a `/`,
+an option such as `-u` before the file, `-`, a terminal, `/dev/null` or a file as standard
+input) prints the usage and exits 2, and the usage has a second line for the two forms:
+`app PATH [ARGUMENT...]  (a Python file, named with a "/"; with no argument, a Python program on a pipe)`.
+A file that cannot be read ends as it does under `python`, with
+`app: can't open file '<path>': [Errno N] ...` and exit 2. The program runs on the executable's
+Python: the standard library and the app's packages come from the file, `PYTHON*` variables
+other than `PYTHONUNBUFFERED` are ignored, and `site` is not imported
+([Running](User-Running.md#environment-variables)).
+
+**What it needs.** The build stops unless the executable has several commands (with one
+command every argument is that command's own), is not named like one of them (with or without
+`.py`: every start under that name runs that command; choose another `-o`), and is built with
+`interpreter-reexec = true`: a program run this way starts its own helpers as
+`sys.executable -m ...` or `-c ...`, which are refused without it.
+
+**What it means for security.** Nothing about the caller is checked: with the shells and the
+`sudo` between Ansible and its modules, no such check would hold. Such an executable is
+therefore a Python interpreter for whoever may start it, and a `sudo` rule for it is a rule for
+`python`: a rule that names the executable and lets the user choose the arguments, or allows
+none (the program then comes on standard input), lets the user run any Python code as the target
+user. A rule that names one of its command links allows that command alone only with arguments
+the user cannot choose ([Security](User-Security.md#an-app-built-with-python-interpreter)).
+`fsbpyr inspect --json app` shows such an executable with `"python_interpreter": true` in its
+`build_info`; an executable without it never runs a file of the host as Python.
+
+**Ansible.** An executable of ansible-core's commands
+([Scripts and tools](User-Scripts.md#a-tool-from-its-requirements-file)) needs `fs-packages =
+["ansible"]` anyway. With both settings as well:
+
+```toml
+[tool.fsbpyr]
+fs-packages = ["ansible"]
+interpreter-reexec = true
+python-interpreter = true
+```
+
+the modules that Ansible runs on the implicit `localhost` run in the executable itself, with and
+without pipelining, and `ansible_python_interpreter` need not name another Python. This was run
+by hand with ansible-core 2.22.1, not by the test suite; become through `sudo` was run only on
+an earlier prototype of the setting.

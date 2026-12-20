@@ -15,7 +15,7 @@ from packaging.utils import canonicalize_name, parse_wheel_filename
 
 from . import pipenv, pyversion
 from .assemble import App, build_temporary, runtime_module_names
-from .boot._fsbpyr_rt.commands import parse
+from .boot._fsbpyr_rt.commands import named, parse
 from .bytecode import SUPPORTED_PYTHON
 from .classify import BUILTIN_FS_PACKAGES, Uncounted, classify
 from .closure import (
@@ -126,10 +126,28 @@ def _output_path(path: Path, project: str) -> Path:
     return path.resolve()
 
 
-def _commands_to_link(entrypoint: str, output: Path, project: str) -> tuple[str, ...]:
+def check_python_interpreter(commands: tuple[str, ...], output: Path) -> None:
+    """``python-interpreter`` (D47) takes the starts that name no command: an executable with
+    one command has none, and one named like a command runs that command on every start under
+    its own name, which is how ``sys.executable`` starts it."""
+    if not commands:
+        raise BuildError("python-interpreter needs an executable with several commands: with "
+                         "one command every argument is the command's own")  # fmt: skip
+    if (name := named(dict.fromkeys(commands, ""), output.name)) is not None:
+        raise BuildError(f"python-interpreter needs an executable that is not named like one of "
+                         f"its commands: every start as {output.name} runs the command {name}; "
+                         "pass another -o")  # fmt: skip
+
+
+def _commands_to_link(
+    entrypoint: str, output: Path, project: str, *, python_interpreter: bool = False
+) -> tuple[str, ...]:
     """The names of a multi-command executable's commands (none for a single command), checked
-    against what the output's directory holds."""
+    against what the output's directory holds and, with ``python_interpreter``, against what
+    that setting needs."""
     commands = tuple(parse(entrypoint)) if "\n" in entrypoint else ()
+    if python_interpreter:
+        check_python_interpreter(commands, output)
     if signature_of(output).name in commands:  # its link would take the signature's path
         raise BuildError(f"a command named {signature_of(output).name} would take the path of the "
                          f"signature of {output}; rename the command or pass -o")  # fmt: skip
@@ -172,6 +190,12 @@ def baseline_record(glibc: str) -> tuple[tuple[str, object], ...]:
     """build_info's ``glibc_baseline``, for an app built for another baseline than the default
     (D46); the default's build_info is what it always was."""
     return () if glibc == pins.DEFAULT_BASELINE else (("glibc_baseline", glibc),)
+
+
+def python_interpreter_record(chosen: bool) -> tuple[tuple[str, object], ...]:
+    """build_info's ``python_interpreter``, for a build that chose it (D47), read at a start that
+    names no command; any other build's build_info is what it always was."""
+    return (("python_interpreter", True),) if chosen else ()
 
 
 def settings_record(config: BuildConfig) -> dict[str, object]:
@@ -701,7 +725,8 @@ def _build(  # noqa: PLR0913  the build's state and the progress keyword
             if package is not None and tool_dist is None else ()))  # fmt: skip
         output = _output_path(config.output or project.directory / "dist" / app_name, dist.name)
         check_output(output)
-        commands = _commands_to_link(entrypoint, output, dist.name)
+        commands = _commands_to_link(entrypoint, output, dist.name,
+                                     python_interpreter=config.python_interpreter)  # fmt: skip
         _make_output_dir(output.parent, made)
         log(f"collecting {plural(len(index.dists), 'distribution')}")
         level = config.zstd_level
@@ -767,6 +792,7 @@ def _build(  # noqa: PLR0913  the build's state and the progress keyword
                     # read at start: true runs helper interpreters (D23), false runs the
                     # app in them, null refuses them (D44)
                     ("interpreter_reexec", config.interpreter_reexec),
+                    *python_interpreter_record(config.python_interpreter),
                     ("git", git_state(project.directory,
                                       warn=lambda note: warnings.append(Uncounted(note)))),
                     # fsbpyr's own, self update

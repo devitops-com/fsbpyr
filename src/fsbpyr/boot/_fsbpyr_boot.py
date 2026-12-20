@@ -841,6 +841,33 @@ def _interpreter_child(commands: "dict[str, str] | None" = None) -> bool:
     return handled
 
 
+def _command(commands: "dict[str, str]") -> str:
+    """The target of the command this start names (``_fsbpyr_rt.commands``). With
+    python-interpreter (D47) a start that names none, with a file of the host or with a program
+    on a pipe, runs that as Python and ends here; any other start that names none gets the
+    usage and status 2, as without the setting. The common start costs a second lookup of the
+    command; a start that names none costs a search of the build information for the setting's
+    name, and only an executable that has it imports the rest."""
+    from _fsbpyr_rt.commands import choose, find  # noqa: PLC0415
+
+    python = False
+    if find(commands, sys.argv) is None and "python_interpreter" in INFO["build_info"]:
+        from _fsbpyr_rt.interpreter import (  # type: ignore[import-not-found]  # noqa: PLC0415
+            chosen,
+            program,
+        )
+
+        python = chosen(INFO["build_info"])
+        code: CodeType | None = program(sys.argv) if python else None
+        if code is not None:
+            # run here, not in _fsbpyr_rt: the excepthook hides this file's frames, so that a
+            # traceback starts at the program's own, as `python FILE` shows it
+            exec(code, sys.modules["__main__"].__dict__)  # noqa: S102
+            sys.exit()
+    target: str = choose(commands, sys.argv, python=python)
+    return target
+
+
 def _is_stdout_or_stderr(journal: bytes) -> bool:
     """Whether the JOURNAL_STREAM value ``journal`` names the file of stdout or stderr, read as
     ``_fsbpyr_rt.service`` reads it. A parent whose output is the journal hands the variable on
@@ -935,9 +962,7 @@ def run() -> None:
         print(f"fsbpyr selftest ok: {INFO['app_name']}")
         return
     if commands is not None:
-        from _fsbpyr_rt.commands import choose  # noqa: PLC0415
-
-        entrypoint = choose(commands, sys.argv)
+        entrypoint = _command(commands)
     _script_directory(entrypoint)
     if ":" not in entrypoint:
         import runpy  # noqa: PLC0415
