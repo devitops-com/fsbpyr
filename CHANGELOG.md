@@ -10,6 +10,46 @@ releases of 0.18.1 and 0.18.2 were withdrawn; their tags remain.
 
 ## [Unreleased]
 
+### Added
+- **`python-interpreter`: an executable of several commands can be the Python interpreter that
+  `sys.executable` promises, for every caller** (D47, proposed with this change). Built with
+  `python-interpreter = true` or `--python-interpreter`, a start that names no command, which
+  printed the usage and exited 2, runs `EXE PATH [ARGUMENT...]`, PATH holding a `/`, as
+  `python PATH ARGUMENT...` runs it, and `EXE` alone with a pipe or a socket as standard input
+  runs the program it reads, as `python` does. Every other such start still ends with the usage
+  and status 2, and the usage gains a line that names the two forms. A start under a command's
+  name still runs that command, and `-m`, `-c` and the app's scripts stay what D23 makes them.
+  Ansible needs this on the implicit `localhost`: it runs each module through `sys.executable`,
+  as `/bin/sh -c '<exe> <tmp>/AnsiballZ_x.py'`, with pipelining with the module on standard
+  input, and with become behind `sudo -u USER /bin/sh -c ...`, so the parent is a shell, under
+  become one of another user, and no check of the caller can hold; none is made. Such an
+  executable is therefore a Python interpreter for whoever may start it: a sudo rule for it is a
+  rule for `python`, unless the rule names one of its command links with arguments the caller
+  cannot choose ([Security](wiki/User-Security.md#an-app-built-with-python-interpreter) in the
+  wiki). The build refuses the setting for an executable of one command, for an output named
+  like one of its commands (with or without `.py`) and without `interpreter-reexec = true`, and
+  records `"python_interpreter": true` in the build information only when it is chosen. The
+  launcher is not changed, so no runtime id changes. A 9-command ansible-core 2.22.1 executable
+  built from v0.33.0 with this change passed 21 checks on the implicit `localhost`, ping with and
+  without pipelining, async and a playbook among them; become through sudo ran only on an
+  earlier prototype with the same rule. (#175)
+
+### Changed
+- **`make release` stops first unless your HEAD is GitHub's main.** It never pulls, so a checkout
+  left at an older merge released, or went on with, the version that merge declares: on
+  2026-12-09 it went on with 0.32.0, long published, until it was stopped by hand. Now, on every
+  run and before the key is read or anything is tagged, it compares HEAD with GitHub's main, and
+  when they differ it stops, names both commits and prints the commands that bring the checkout
+  there (`git fetch hub`, `git log --oneline HEAD..hub/main`, `git merge --ff-only hub/main`). It
+  still never pulls.
+- **The release is built on the current Debian trixie image** (`debian:trixie@sha256:a6a49c76…`, was
+  `3cda3ca4…`; still Debian 13.8), in the Containerfile, `build.yml`, `downloads.yml`, `el8.yml` and
+  `full-suite.yml`. Of the image's 78 packages only `libc6` and `libc-bin` (2.41-12+deb13u5 to
+  2.41-12+deb13u6), `libssl3t64` and `openssl-provider-legacy` (3.5.9-1~deb13u1 to
+  3.5.10-1~deb13u1), `libzstd1` (1.5.7+dfsg-1 to 1.5.7+dfsg-1+deb13u1) and `login.defs` and `passwd`
+  (1:4.17.4-2 to 1:4.17.5-0+deb13u1) differ from the last one, on amd64 and arm64, read from the
+  registry's layers. (#177)
+
 ## [0.34.0] - 2026-12-19
 
 ### Security

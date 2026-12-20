@@ -395,10 +395,16 @@ Tools differ in what they need:
   do so. A tool that runs a file of the host through `sys.executable` gets the executable's
   `unknown command` instead. In that `ansible-core` build, `ansible localhost -m ping -c local`
   fails with `tools: unknown command '.../AnsiballZ_ping.py'` in its module output, and
-  succeeds given a real interpreter: `-e ansible_python_interpreter=/usr/bin/python3`.
+  succeeds given a real interpreter: `-e ansible_python_interpreter=/usr/bin/python3`. Built
+  with `--interpreter-reexec --python-interpreter`
+  ([Settings](User-Settings.md#python-interpreter)), the executable runs such a file, and a
+  module on a pipe with pipelining, as Python, so the modules on the implicit `localhost` run in
+  the executable itself; that makes it a Python interpreter for whoever may start it.
 - **Interpreter-like commands** (`ipython`, `ansible-console`) are reachable through the
   executable's own name too (`tools ipython`), so a `sudo` rule must name the command's link,
-  not the executable.
+  not the executable. Built with `python-interpreter`, the executable's own name runs Python
+  itself, and a rule for a link keeps to that command only when it fixes the arguments
+  ([Security](User-Security.md#an-app-built-with-python-interpreter)).
 - **Licences:** you redistribute the tools; `fsbpyr inspect --licenses` lists the notices they
   ship, as for any app.
 

@@ -7,7 +7,9 @@
 #
 # Run it on main, at the release commit that `make release-prep` made on a branch and its pull
 # request merged. Pull that yourself first, after looking at it: this never pulls, since what main
-# holds is the admin's to know, and a pull here would sign whatever GitHub's main says.
+# holds is the admin's to know, and a pull here would sign whatever GitHub's main says. So unless
+# HEAD is GitHub's main it stops first, before the key, and prints the commands that bring this
+# checkout there: left behind, it would release, or go on with, the version it declares.
 #
 # It checks the key, tags and builds (release-assets.sh: the audit, the tag, release.yml), waits for
 # el8.yml, signs and publishes (release-sign.sh), checks the release as its users get it (make
@@ -43,7 +45,7 @@ WATCH_POLL=3
 REPORTS=${FSBPYR_RELEASE_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/fsbpyr-release}/reports
 KEY_FILE=${FSBPYR_RELEASE_KEY_FILE:-}
 KEY_FILE=${KEY_FILE/#\~/$HOME}
-STEPS=7
+STEPS=8
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 now() { date -u +%FT%TZ; }
@@ -176,6 +178,52 @@ draft_left() {
     return 1
 }
 
+# A commit's short id, with the version its pyproject.toml declares if this clone has the commit:
+# GitHub's main may be one it has never fetched.
+commit_and_version() {
+    local pyproject version=
+    if pyproject=$(git show "$1:pyproject.toml" 2>/dev/null); then
+        version=$(awk "$(version_selector pyproject.toml)"' hit { print; exit }' <<<"$pyproject" \
+            | cut -d'"' -f2)
+    fi
+    printf '%s%s' "${1:0:7}" "${version:+ ($version)}"
+}
+
+# Before anything else: this never pulls, so a checkout left behind GitHub's main would release,
+# or go on with, the version it declares. The listing is read first: in a pipe, a remote that
+# cannot be read would look like one without main.
+check_the_head() {
+    local listing github
+    listing=$(git ls-remote "$REMOTE" refs/heads/main) \
+        || die "cannot read GitHub's main ($REMOTE); nothing was done"
+    github=$(awk '$2 == "refs/heads/main" { print $1 }' <<<"$listing")
+    [ -n "$github" ] || die "GitHub ($REMOTE) has no branch main; nothing was done"
+    if [ "$github" = "$COMMIT" ]; then
+        echo "HEAD is GitHub's main, ${COMMIT:0:7}"
+        return 0
+    fi
+    cat <<EOF
+HEAD is $(commit_and_version "$COMMIT"), and GitHub's main is $(commit_and_version "$github").
+make release never pulls: look at what GitHub's main has, bring this checkout to it, and run it
+again:
+
+    git fetch $REMOTE
+    git log --oneline HEAD..$REMOTE/main
+    git merge --ff-only $REMOTE/main
+    make release
+
+If the merge refuses, or leaves HEAD where it was, this checkout has commits that GitHub's main
+has not: git log --oneline $REMOTE/main..HEAD lists them. They reach main through a pull request,
+so keep them on a branch and bring main to GitHub's:
+
+    git branch NAME
+    git reset --keep $REMOTE/main
+    make release
+
+EOF
+    die "HEAD is not GitHub's main; nothing was done"
+}
+
 # Before the tag, which cannot be taken back: a build takes a while, to find out then.
 check_the_key() {
     if [ -n "$(tag_on_github "$TAG")" ] && ! draft_left; then
@@ -219,6 +267,7 @@ sign_and_publish() {
     fi
 }
 
+run_step head "Check that HEAD is GitHub's main" check_the_head
 run_step key "Check the release key" check_the_key
 run_step tag-and-build "Tag and build $TAG" tag_and_build
 run_step el8-stubs "Wait for the EL8 stubs" wait_for_el8

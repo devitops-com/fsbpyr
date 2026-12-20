@@ -1492,6 +1492,25 @@ def test_toolchain_watch_opens_an_issue_for_old_pins(tmp_path: Path) -> None:
     assert "sha256:" + "b" * 64 in log and "sha256:" + "a" * 64 in log
 
 
+def test_toolchain_watch_names_every_file_that_pins_the_image(tmp_path: Path) -> None:
+    """The issue names each file of the repository that pins the debian:trixie image, so a pin
+    moved from its text misses none, a file that pins it later included."""
+    candidates = [ROOT / "Containerfile", *sorted((ROOT / ".github/workflows").glob("*.yml"))]
+    pinned = [
+        path.relative_to(ROOT).as_posix()
+        for path in candidates
+        if IMAGE_PIN.search(path.read_text(encoding="utf-8"))
+    ]
+    assert pinned
+    root, env = _watch_env(tmp_path, uv="0.13.3", image="sha256:" + "b" * 64)
+
+    result = run_script(["bash", str(root / "tools/toolchain-watch.sh")], env)
+
+    log = (tmp_path / "gh.log").read_text(encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert [path for path in pinned if path not in log] == []
+
+
 def test_toolchain_watch_is_silent_when_the_pins_are_current(tmp_path: Path) -> None:
     root, env = _watch_env(tmp_path, uv="0.13.3", image="sha256:" + "a" * 64)
 

@@ -309,11 +309,12 @@ check-c: ## Static analysis of the launcher's C sources (clang --analyze)
 # A release has two parts. release-prep ends a branch with the release commit (VERSION=X.Y.Z sets
 # the version in it; without, the current version is released), so that the full suite tests
 # exactly what is released once the branch is merged. release then does the rest, on the admin's
-# machine, on main at that commit: it asks nothing, it never pulls, it leaves a JSON report under
-# $XDG_STATE_HOME/fsbpyr-release/reports, and it can be run again after any stop. Its
-# parts are targets too: release-assets tags and builds, release-sign signs and publishes,
-# release-check checks, mirror brings GitLab along. Only a VERSION or KEY given on the make command
-# line counts: an exported one (another tool's) is ignored.
+# machine, on main at that commit: it asks nothing, it never pulls (it stops first unless HEAD is
+# GitHub's main), it leaves a JSON report under $XDG_STATE_HOME/fsbpyr-release/reports, and it can
+# be run again after any stop. Its parts are targets too: release-assets tags and builds,
+# release-sign signs and publishes, release-check checks, mirror brings GitLab along. Only a
+# VERSION or KEY given on the make command line counts: an exported one (another tool's) is
+# ignored.
 release-prep: ## End this branch with the release commit: set the version (VERSION=X.Y.Z), promote CHANGELOG
 	@bash tools/release/prepare.sh$(if $(filter command line,$(origin VERSION)), '$(VERSION)')
 

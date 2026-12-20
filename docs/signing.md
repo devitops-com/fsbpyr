@@ -563,11 +563,13 @@ code.
 
 `make release` is the whole of it, on the admin's machine, on main at the release commit (owner,
 2026-10-31: too many steps to remember). It never pulls: a pull in the command would sign whatever
-GitHub's main says. `make release-assets` tags main's HEAD, after the audit has passed, and CI
-makes the drafts; it waits for both workflows; `make release-sign KEY=PATH`, below, signs and
-publishes; `make release-check`, `make wiki-publish` and `make mirror` end it. Run again after any
-stop, it leaves out what is done. A failed el8.yml leaves the release to go out without its stubs, which are
-outside the release gate.
+GitHub's main says. So unless HEAD is GitHub's main it stops first, before the key is read, and
+prints the commands that bring the checkout there (owner, 2026-12-09, after a checkout left
+behind went on with the previous release, long finished). `make release-assets` tags main's
+HEAD, after the audit has passed, and CI makes the drafts; it waits for both workflows; `make
+release-sign KEY=PATH`, below, signs and publishes; `make release-check`, `make wiki-publish` and
+`make mirror` end it. Run again after any stop, it leaves out what is done. A failed el8.yml
+leaves the release to go out without its stubs, which are outside the release gate.
 
 `make release-sign`:
 

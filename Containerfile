@@ -2,7 +2,7 @@
 # `make bootstrap` uses it on hosts other than Debian trixie (tools/bootstrap.sh). The checkout
 # is mounted at /src and dist/fsbpyr lands in it; a volume keeps uv's cache, its Pythons,
 # fsbpyr's runtime and the clang/lld 23 bootstrap.sh fetches between runs.
-FROM docker.io/library/debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2 AS build
+FROM docker.io/library/debian:trixie@sha256:a6a49c76a9f57125e5351d1fabd20e68b6ee5a0d4a2346dc95e793f240f081c9 AS build
 
 # Everything but uv, Python and clang/lld 23 from Debian's own packages. The runtime links with
 # LLVM's clang/lld 23, which bootstrap.sh fetches with curl and unpacks with zstd

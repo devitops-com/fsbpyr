@@ -302,6 +302,11 @@ $ echo $?
   script's old file name works.
 - Only the exact name counts as the first argument: `multi /path/to/multi-beta` is not a
   command.
+- Built with [`python-interpreter`](User-Settings.md#python-interpreter), the executable is also
+  a Python interpreter for a start that names no command: `multi /path/to/file.py ARGUMENT...`
+  runs the file as `python` would, and `multi` alone runs a program on a pipe as standard input.
+  Any other start without a command still lists the commands and exits 2, and the usage then
+  has a second line for these two forms.
 - A command named like the executable (a project whose main script has its name) gets no link:
   the executable is that command, whatever its first argument, and the build says to start the
   others through their links (`start multi as multi, the others through their links`).
@@ -354,6 +359,7 @@ script that is not Python (a shell script) is not packaged, and the build warns,
 | `--best-compression / --no-best-compression` | `best-compression` | native files as xz -6 instead of zstd 9: smaller (about 11% for an app with numpy and onnxruntime), slower build and slower first run; not with `--fast-compression` |
 | `--hints / --no-hints` | — | also list packages that may read files next to `__file__`, and system libraries the code may open by name (guesses) |
 | `--interpreter-reexec / --no-interpreter-reexec` | `interpreter-reexec` | how the app's own children started as Python (`sys.executable -m ...`) are treated ([Settings](User-Settings.md#interpreter-reexec)) |
+| `--python-interpreter / --no-python-interpreter` | `python-interpreter` | let an executable of several commands run a Python file of the host (`EXE PATH`, PATH with a `/`) or a program on a pipe (`EXE` alone) as `python` does, for every caller, which makes it a Python interpreter for whoever may start it; needs `--interpreter-reexec` ([Settings](User-Settings.md#python-interpreter)) |
 | `--smoke / --no-smoke` | — | run the new executable once as a smoke test (default) or skip it |
 | `--smoke-args ARGS` | `smoke-args` | also run the new executable with ARGS and fail the build unless it exits 0; with several commands the first word is the command |
 | `--strict / --no-strict` | `strict` | fail the build on any warning about the app and on an unlocked build |
