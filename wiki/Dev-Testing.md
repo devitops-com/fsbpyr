@@ -652,7 +652,7 @@ installed), and 3 when a pinned file can no longer be fetched (the pin needs ren
 ## Test files
 
 The counts are the test items pytest collects (`pytest --collect-only -q -p no:cacheprovider`,
-which runs no test): 4,945 in 157 files, on x86-64 under Python 3.14, with `FSBPYR_TEST_GLIBC`
+which runs no test): 4,971 in 157 files, on x86-64 under Python 3.14, with `FSBPYR_TEST_GLIBC`
 and `FSBPYR_CORPUS_APPS` unset; per-file counts come from the test ids. They include tests that
 fail on a host that lacks what they need. Some depend on the host and the Python
 ([Cases that do not apply](#cases-that-do-not-apply)):
@@ -668,12 +668,12 @@ on the two EL8 images, and `test_el8_apps_run_on_el8` is not generated.
 |---|---|---|
 | `tests/unit` (top level) | 29 | 945 |
 | `tests/unit/boot` | 24 | 411 |
-| `tests/unit/builder` | 20 | 800 |
+| `tests/unit/builder` | 20 | 801 |
 | `tests/unit/payload` | 11 | 441 |
-| `tests/unit/runtime` | 9 | 258 |
+| `tests/unit/runtime` | 9 | 281 |
 | `tests/integration` | 18 | 898 |
-| `tests/e2e` | 46 | 1,192 |
-| All | 157 | 4,945 |
+| `tests/e2e` | 46 | 1,194 |
+| All | 157 | 4,971 |
 
 ### tests/unit (top level): 29 files, 945 tests
 
@@ -743,7 +743,7 @@ fixture ([Configuration and conftests](#configuration-and-conftests)). `test_fix
 | [`test_warning_frames.py`](../tests/unit/boot/test_warning_frames.py) | 3 | Import-time warnings with `stacklevel >= 2` name the importing module and show the payload file's source line. |
 | [`test_way.py`](../tests/unit/boot/test_way.py) | 27 | A cache root's way from `/` (`gc.way_problem`): owners and write permissions, sticky directories, symlinks, `..`, user namespaces, mapped uids, a walk that leaves a sticky directory (a symlink's absolute target, `..` back to it or above); the tool's cache and the collector refuse an untrusted way. |
 
-### tests/unit/builder: 20 files, 800 tests
+### tests/unit/builder: 20 files, 801 tests
 
 The build pipeline in-process, on trees made in `tmp_path`: fake site-packages, synthetic ELF
 objects from `tests/support/elf.py`, local distributions, the `foreign` fixture's hand-written
@@ -758,7 +758,7 @@ locks, fake `uv` scripts and the uv command lines a plan records.
 | [`test_entry.py`](../tests/unit/builder/test_entry.py) | 11 | `fsbpyr.entry`: an `if __name__ == "__main__":` guard in a module's body only, and the entry candidates of an installed project and a source tree. |
 | [`test_foreign.py`](../tests/unit/builder/test_foreign.py) | 77 | `fsbpyr.foreign` on the `foreign` fixtures: `poetry.lock` (Poetry 2, 1.5 to 1.8, lock-version 1.0) and `pdm.lock` as a build's lock: the main group, markers, every hash demanded, extras (also as Poetry 2.5.1 marks them, on Linux and Windows), path, VCS and URL entries (a path naming a file keeps its hash, a directory carries none), other indexes refused, the stale-lock check, the lock's record and rank, option injection refused. |
 | [`test_legacy.py`](../tests/unit/builder/test_legacy.py) | 11 | `fsbpyr.legacy`: which `scripts=` files of the project's wheel are Python, their stored modules and clashes, warnings for dropped scripts. |
-| [`test_loose.py`](../tests/unit/builder/test_loose.py) | 58 | Projects without a build system (`fsbpyr.loose`, `fsbpyr.importcheck`): what makes one, which files are packaged (git decides in a work tree), fsbpyr's own wheel (a valid `RECORD`, the same bytes twice), the commands found, and the static import check (file and line, removed stdlib modules, the freeze hint, `--strict`). |
+| [`test_loose.py`](../tests/unit/builder/test_loose.py) | 59 | Projects without a build system (`fsbpyr.loose`, `fsbpyr.importcheck`): what makes one, which files are packaged (git decides in a work tree), fsbpyr's own wheel (a valid `RECORD`, the same bytes twice), the commands found, and the static import check (file and line, removed stdlib modules, the freeze hint, `--strict`). |
 | [`test_loose_directory.py`](../tests/unit/builder/test_loose_directory.py) | 93 | Directories of loose scripts: discovery and what it refuses, the directory's name, shebangs, packaged files and links, mangled names and clashes, commands, merged PEP 723 blocks, the deploy recipe, `sys.path` changes from `__file__`. Discovery runs no user code. |
 | [`test_manifest.py`](../tests/unit/builder/test_manifest.py) | 21 | `fsbpyr.manifest`: the lock and each distribution recorded with its artifact's hash, a converted lock `hashed` as the staging plan required, sdist builds, local dists, workspaces, the same records from two directories, the `compat` fixture traced to its `uv.lock`. |
 | [`test_multicall.py`](../tests/unit/builder/test_multicall.py) | 34 | A multi-command executable's build side: the sorted `name=target` table, command names, relative links beside the output and what they may replace, an earlier output replaced rather than written through, VCS requirement lines in a hashed file failing early. |
@@ -790,19 +790,19 @@ Writer and reader on specs from `make_spec`; edge cases from `tests/support/edge
 | [`test_xz.py`](../tests/unit/payload/test_xz.py) | 25 | xz natives: standard streams, raw when incompressible, pieces, streams and pieces that do not match their records refused. |
 | [`test_zstd_pieces.py`](../tests/unit/payload/test_zstd_pieces.py) | 16 | zstd in pieces: a frame per piece, the same bytes on any thread count, round trips across boundaries, refusals. |
 
-### tests/unit/runtime: 9 files, 258 tests
+### tests/unit/runtime: 9 files, 281 tests
 
 | File | Tests | What it tests, and how |
 |---|---|---|
 | [`test_collect.py`](../tests/unit/runtime/test_collect.py) | 25 | The tool's cache collector (`fsbpyr.runtime.collect`) and `fsbpyr cache gc`: what stays, what goes and when (the variants and stubs of the last two releases only), the marker, a user's directory left alone. |
 | [`test_fetch_and_build.py`](../tests/unit/runtime/test_fetch_and_build.py) | 46 | `fsbpyr.runtime.pbs` and the registry's build, on in-memory archives and a patched `urlopen`: verification, retries (of the network and of a busy server, never of a 404), path traversal refused, pins, runtime ids, a runtime per glibc baseline, `fsbpyr runtime build --glibc`, zstd's version from `libzstd.a`, a failing worker's output. |
-| [`test_notices.py`](../tests/unit/runtime/test_notices.py) | 15 | Licence notices of the libraries a runtime links, from a made-up PBS distribution; zstd's text for every Python. |
-| [`test_registry.py`](../tests/unit/runtime/test_registry.py) | 44 | `fsbpyr.runtime.registry`: payload to spec and back, saving and loading runtimes, app assembly, generation and resources ids, private directories, the embedded runtime, used for its own baseline only, a clear error without a home, the error naming `fsbpyr runtime build --python 3.14 --glibc 2.28`. |
+| [`test_notices.py`](../tests/unit/runtime/test_notices.py) | 18 | Licence notices of the libraries a runtime links, from a made-up PBS distribution; zstd's text for every Python. |
+| [`test_registry.py`](../tests/unit/runtime/test_registry.py) | 49 | `fsbpyr.runtime.registry`: payload to spec and back, saving and loading runtimes, app assembly, generation and resources ids, private directories, the embedded runtime, used for its own baseline only, a clear error without a home, the error naming `fsbpyr runtime build --python 3.14 --glibc 2.28`. |
 | [`test_rpm.py`](../tests/unit/runtime/test_rpm.py) | 22 | `fsbpyr.runtime.rpm`, the EL8 sysroot's RPM reader, on synthetic packages: entries as tar members under the merged `/usr`; refused: no RPM, no xz, damage, truncation, bad cpio headers, escaping names, devices, incomplete hard link sets, oversized payloads. |
 | [`test_stdlib.py`](../tests/unit/runtime/test_stdlib.py) | 6 | Stdlib classification, `-X importtime` parsing, compile-worker framing. |
 | [`test_stubs.py`](../tests/unit/runtime/test_stubs.py) | 47 | `fsbpyr.runtime.stubs`, a release's glibc 2.28 stub, with `FakeReleases`: placed over cached over downloaded from the companion release `el8-vX.Y.Z` (checked against its `SHA256SUMS-glibc2.28`, kept for offline use), the runtime id checked whatever the source, a stub cached under its id so the next release reuses an unchanged one, `--offline`, a variant looking beside the fsbpyr that handed it the build, a size limit, the messages for what is missing or unreachable, a developer build asking the cache. |
 | [`test_sysroot.py`](../tests/unit/runtime/test_sysroot.py) | 18 | The glibc sysroots: `ar` members, symlinks kept inside, escaping entries refused, verified HTTPS downloads, RPMs extracted as debs are, `lib` and `lib64` linked into `usr` for EL8 only. |
-| [`test_toolchain_and_link.py`](../tests/unit/runtime/test_toolchain_and_link.py) | 35 | `ar` listing, clang discovery and the stub's link: static PIE, hardening flags, the sanitized variant, aarch64's outlined atomics and Cortex-A53 erratum 843419 fix, mapped paths, the frame limit, `-DFSBPYR_RUNTIME_ID`, a failed link's output. |
+| [`test_toolchain_and_link.py`](../tests/unit/runtime/test_toolchain_and_link.py) | 50 | `ar` listing, clang discovery and the stub's link: static PIE, hardening flags, the sanitized variant, aarch64's outlined atomics and Cortex-A53 erratum 843419 fix, mapped paths, the frame limit, `-DFSBPYR_RUNTIME_ID`, a failed link's output. |
 
 ### tests/integration: 18 files, 898 tests
 
@@ -827,7 +827,7 @@ Writer and reader on specs from `make_spec`; edge cases from `tests/support/edge
 | [`test_upstream_watch.py`](../tests/integration/test_upstream_watch.py) | 4 | `tools/upstream-watch.sh` against a fake `gh` serving python-build-standalone releases: up to date, a newer release opening or updating an issue, no release with the archive. |
 | [`test_worker_venvs.py`](../tests/integration/test_worker_venvs.py) | 10 | [`worker_venvs.py`](../tests/support/worker_venvs.py) on real pytest runs with three workers: each in an environment of its own, subprocesses included, removed after the run, and a worker in anything else stopping the run. The runs leave out `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX`, so the `.pyc` a first import writes is where the test looks, whatever the suite runs under. |
 
-### tests/e2e: 46 files, 1,192 tests
+### tests/e2e: 46 files, 1,194 tests
 
 | File | Tests | What it tests, and how |
 |---|---|---|
@@ -851,7 +851,7 @@ Writer and reader on specs from `make_spec`; edge cases from `tests/support/edge
 | [`test_find_object.py`](../tests/e2e/test_find_object.py) | 2 | The stub's `_dl_find_object` wrapper (`launcher/glibc.c`) through `probes/find_object.c`: glibc's own where it has one, else the program headers giving the same object. |
 | [`test_fuzz.py`](../tests/e2e/test_fuzz.py) | 9 | The libFuzzer harnesses with ASan and UBSan: `tests/fuzz/payload_fuzz.c` on each edge case, then `FSBPYR_FUZZ_SECONDS` of exploring; `tests/fuzz/sig_fuzz.c` for a quarter of that, 30 seconds at least ([Probes and the fuzzer](#probes-and-the-fuzzer)); where each keeps what it finds, and that `full-suite.yml` caches both. |
 | [`test_gc.py`](../tests/e2e/test_gc.py) | 15 | Collection by the launcher: the held tree, `FSBPYR_GC=1` and `=0`, a background run a day after the last, a user's directory never collected, the passwd home when `HOME` is unusable. |
-| [`test_imports.py`](../tests/e2e/test_imports.py) | 18 | The demo app as a real executable (marked `sanitized`): the C module against the stand-in's contract, extracted files never synced (strace), boot imports limited to built-in, frozen and startup modules, without `JOURNAL_STREAM` and with one that names another file, resources, metadata, tracebacks, the working directory never shadowing payload sources. |
+| [`test_imports.py`](../tests/e2e/test_imports.py) | 20 | The demo app as a real executable (marked `sanitized`): the C module against the stand-in's contract, extracted files never synced (strace), boot imports limited to built-in, frozen and startup modules, without `JOURNAL_STREAM` and with one that names another file, resources, metadata, tracebacks, the working directory never shadowing payload sources. |
 | [`test_install_links.py`](../tests/e2e/test_install_links.py) | 9 | `FSBPYR_INSTALL_LINKS=DIR`: links with `name.py` aliases to the executable's real path, each running its command; the app not run, reruns idempotent, obstacles reported and kept, none from the collection child, a bad directory an error first; a single script's name and alias. |
 | [`test_interrupted_build.py`](../tests/e2e/test_interrupted_build.py) | 2 | A `fsbpyr build` process killed with SIGTERM, or out of room under a file-size limit, leaves the output as it was and no temporary file. |
 | [`test_large.py`](../tests/e2e/test_large.py) | 3 | A package with a 5 GiB sparse file builds (compressed and raw), runs, streams, extracts and verifies in bounded memory, each process reading less than 1 GiB (`rchar`): no hole is read. |
